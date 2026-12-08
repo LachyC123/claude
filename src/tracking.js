@@ -66,7 +66,7 @@ export function classify(p) {
   // How far the thumb tip sits from the side of the hand: big = cocked, small = dropped.
   const thumb = Math.min(d3(p[4], p[5]), d3(p[4], p[6]), d3(p[4], p[10])) / palm;
   let pose = 'none';
-  if (s[0] > 0.88 && s[1] > 0.88 && s[2] > 0.86 && s[3] > 0.8) pose = 'palm';
+  if (s[0] > 0.84 && s[1] > 0.85 && s[2] > 0.84 && s[3] > 0.78) pose = 'palm';
   else if (s[0] < 0.74 && s[1] < 0.74 && s[2] < 0.77) pose = 'fist';
   else if (s[0] > 0.84 && s[2] < 0.8 && s[3] < 0.86) pose = 'gun';
   return { pose, thumb, s };
