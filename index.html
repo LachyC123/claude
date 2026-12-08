@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#07040f">
+<title>HANDCANNON</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<video id="cam" playsinline muted autoplay></video>
+<canvas id="view"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="vignette"></div>
+  <div id="top">
+    <div id="hpbox"><div id="hplabel">HULL</div><div id="hpbar"><div id="hpfill"></div></div></div>
+    <div id="wave">WAVE 1</div>
+    <div id="scorebox"><div id="score">0</div><div id="combo"></div></div>
+  </div>
+  <div id="cross"><i></i></div>
+  <div id="banner"><div id="bannerMain"></div><div id="bannerSub"></div></div>
+  <div id="hint"></div>
+  <div id="chips">
+    <div class="chip" data-pose="gun"><b>👉</b><span>SHOOT</span></div>
+    <div class="chip" data-pose="palm"><b>✋</b><span>SHIELD</span></div>
+    <div class="chip" data-pose="fist"><b>✊</b><span>BLAST</span><em id="blastcd"></em></div>
+  </div>
+  <div id="btns">
+    <button id="btnMute" title="Sound">♪</button>
+    <button id="btnAR" title="Show camera">AR</button>
+    <button id="btnCenter" title="Recentre view">⌖</button>
+  </div>
+  <div id="popups"></div>
+  <div id="arrows"></div>
+  <pre id="debug" class="hidden"></pre>
+</div>
+
+<div id="over" class="panel hidden">
+  <h2>DESTROYED</h2>
+  <div id="overScore"></div>
+  <div id="overBest"></div>
+  <button id="btnRetry">PLAY AGAIN</button>
+  <p class="small">or hold a ✊ fist for a second</p>
+</div>
+
+<div id="menu" class="panel">
+  <h1>HAND<span>CANNON</span></h1>
+  <p class="tag">Your hand is the weapon.</p>
+  <ul id="how">
+    <li><b>👉</b><div><strong>Finger gun</strong> — point to aim, drop your thumb to fire. Hold it down for rapid fire.</div></li>
+    <li><b>✋</b><div><strong>Open palm</strong> — cover an incoming shot to bounce it back.</div></li>
+    <li><b>✊</b><div><strong>Fist</strong> — hold to charge, then open your hand to blast everything in front of you.</div></li>
+  </ul>
+  <p class="small">Hold your phone up with one hand and keep the other hand in view of the back camera. Turn your body to look around.</p>
+  <button id="btnStart">START</button>
+  <div id="status"></div>
+  <a id="btnNoCam" href="#">Play without camera (touch / mouse)</a>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
