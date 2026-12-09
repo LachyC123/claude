@@ -27,7 +27,7 @@ const lerpAng = (a: number, b: number, t: number) => { let d = (b - a) % (Math.P
 
 export class Game {
   scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(72, 1, 0.1, 400);
+  camera = new THREE.PerspectiveCamera(72, 1, 0.1, 700);
   post: InkPost; fx: Fx;
   players = new Map<number, CP>();
   myId = 0; room: RoomState | null = null;
@@ -375,7 +375,8 @@ export class Game {
       m.update({ dt, time: now, speed, vy: cp.vy, grounded: (cp.fl & F.GROUND) !== 0, moveDir, pitch: cp.pitch, riding: (cp.fl & F.RIDE) !== 0, recording: (cp.fl & F.REC) !== 0, casting: (cp.fl & F.CAST) !== 0, surfing: (cp.fl & F.SURF) !== 0, alive });
       // fade: spawn protection shimmer, death, and the local model when the camera is pulled right in
       let ghost = alive ? ((cp.fl & F.PROT) ? 0.55 + 0.25 * Math.sin(now * 20) : 1) : 0.0;
-      if (self && this.camDist < 1.5) ghost = Math.min(ghost, 0.2);
+      // fade the local operator progressively as walls push the camera in, so it never blocks the aim point
+      if (self && this.camDist < 2.8) ghost = Math.min(ghost, Math.max(0.15, (this.camDist - 1.0) / 1.8));
       cp.ghost += (ghost - cp.ghost) * Math.min(1, dt * (alive ? 12 : 3)); m.setGhost(cp.ghost);
       if (!alive && cp.ghost < 0.03) m.root.visible = false;
       if (alive) {
@@ -444,9 +445,10 @@ export class Game {
     this.camera.rotation.set(this.pitch, this.yaw, 0);
   }
   private menuCamera(dt: number) {
-    this.menuT += dt; const a = this.menuT * 0.06 + 0.5;
-    this.camera.position.set(Math.sin(a) * 30, 9 + Math.sin(this.menuT * 0.1) * 2, 6 + Math.cos(a) * 30);
-    this.camera.lookAt(0, 0, -4);
+    // title vantage from the references: south deck, looking north across the pool to the diving tower and the sea
+    this.menuT += dt; const a = Math.sin(this.menuT * 0.12) * 0.12;
+    this.camera.position.set(-9.5 + Math.sin(this.menuT * 0.09) * 1.2, 2.4, 17.5);
+    this.camera.lookAt(6 + a * 20, 0.2, -14);
   }
 
   private updateHud() {

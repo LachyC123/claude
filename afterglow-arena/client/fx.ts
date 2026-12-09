@@ -194,9 +194,9 @@ export class Fx {
     const base = new THREE.Mesh(new THREE.CylinderGeometry(BUMPER.r * 1.05, BUMPER.r * 1.15, 0.22, 20), toon(PAL.navy)); base.position.y = 0.11;
     const spring = new THREE.Mesh(new THREE.TorusKnotGeometry(0.42, 0.07, 48, 6, 1, 9), toon(0xc9ced6)); spring.rotation.x = Math.PI / 2; spring.position.y = 0.42; spring.scale.set(1, 1, 0.55);
     const cap = new THREE.Group();
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(BUMPER.r, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon(0xf3e6c4)); dome.scale.y = 0.42;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(BUMPER.r, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon(0xffffff, { map: bumperCapTex() })); dome.scale.y = 0.5;
     const ring = new THREE.Mesh(new THREE.CylinderGeometry(BUMPER.r * 1.04, BUMPER.r * 1.04, 0.16, 20), new THREE.MeshBasicMaterial({ color: tc })); ring.position.y = -0.06;
-    const top = new THREE.Mesh(new THREE.CircleGeometry(BUMPER.r * 0.62, 20), new THREE.MeshBasicMaterial({ map: bumperTopTex(), transparent: true })); top.rotation.x = -Math.PI / 2; top.position.y = BUMPER.r * 0.42 * 0.86;
+    const top = new THREE.Mesh(new THREE.CircleGeometry(BUMPER.r * 0.62, 20), new THREE.MeshBasicMaterial({ map: bumperTopTex(), transparent: true })); top.rotation.x = -Math.PI / 2; top.position.y = BUMPER.r * 0.5 * 0.9; top.scale.setScalar(0.62);
     addOutline(dome, this.ink); addOutline(ring, this.ink); addOutline(base, this.ink);
     cap.add(dome, ring, top); cap.position.y = 0.72;
     // launch direction: big chevrons marching along the floor away from the bumper
@@ -376,6 +376,14 @@ function arrowGeo(s = 1): THREE.BufferGeometry {
   sh.moveTo(0, 2.6 * s); sh.lineTo(0.75 * s, 1.5 * s); sh.lineTo(0.3 * s, 1.5 * s); sh.lineTo(0.3 * s, 0.9 * s); sh.lineTo(-0.3 * s, 0.9 * s); sh.lineTo(-0.3 * s, 1.5 * s); sh.lineTo(-0.75 * s, 1.5 * s); sh.closePath();
   const g = new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI / 2); // points toward -z (forward)
   return g;
+}
+let _bc: THREE.Texture | null = null;
+/** red and cream fairground stripes wrapping the mushroom cap */
+function bumperCapTex() {
+  return (_bc ??= canvasTex(256, 64, (g, w, h) => {
+    for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#f3e6c4' : '#d8402f'; g.fillRect((i * w) / 12, 0, w / 12 + 1, h); }
+    g.fillStyle = '#8f2318'; g.fillRect(0, h - 8, w, 8);
+  }));
 }
 let _bt: THREE.Texture | null = null;
 function bumperTopTex() {

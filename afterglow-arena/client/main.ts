@@ -9,7 +9,7 @@ import { Ui } from './ui';
 
 const canvas = document.getElementById('gl') as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+renderer.toneMapping = THREE.NoToneMapping;
 renderer.shadowMap.enabled = settings.quality > 0; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const net = new Net();
@@ -106,7 +106,7 @@ audio.setVolume(settings.volume);
 saveSettings();
 loadWorld().then(() => {
   let last = performance.now();
-  const loop = (t: number) => { const dt = Math.min(0.1, (t - last) / 1000); last = t; game.frameStep(dt); requestAnimationFrame(loop); };
+  const loop = (t: number) => { const dt = Math.min(0.25, (t - last) / 1000); last = t; game.frameStep(dt); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   // a reload inside a room rejoins it with the saved slot
   const q = params.get('room');

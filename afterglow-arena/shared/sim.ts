@@ -138,7 +138,8 @@ export function stepPlayer(b: Body, c: Cmd, p: StepParams, w: SimWorld, dt: numb
       if (w.time > bm.t1) continue;
       const dx = b.x - bm.x, dz = b.z - bm.z;
       if (dx * dx + dz * dz > (BUMPER.r + PLAYER_R) ** 2 || b.y < bm.y - 0.6 || b.y > bm.y + 1.3) continue;
-      const inS = Math.min(BUMPER.inCap, Math.hypot(b.vx, b.vz));
+      // only speed beyond a normal run (a current, a wave, another bumper) is converted into extra launch
+      const inS = Math.max(0, Math.min(BUMPER.inCap, Math.hypot(b.vx, b.vz) - BUMPER.inFloor));
       const h = BUMPER.baseH + BUMPER.inH * inS;
       b.vx = bm.dx * h; b.vz = bm.dz * h; b.vy = BUMPER.baseV + BUMPER.inV * inS;
       b.grounded = false; b.bumpCd = BUMPER.cd; b.ride = 0;

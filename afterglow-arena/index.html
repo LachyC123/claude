@@ -114,6 +114,51 @@ input[type=range]{width:100%;accent-color:var(--brass)}
 #end tr.t0 td:first-child{color:var(--blue)}#end tr.t1 td:first-child{color:var(--red)}
 #end tr.me{background:#ffffff1c}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--cream);color:var(--navy);font-weight:800;padding:8px 16px;border-radius:8px;border:3px solid var(--navy2);opacity:0;transition:opacity .2s;z-index:50;pointer-events:none}
+
+/* ---- enamel signage look (menu + lobby) ---- */
+#menu{align-items:flex-start;justify-content:center;padding-left:5vw;background:linear-gradient(90deg,#0c1028b0 0,#0c102833 45%,transparent 70%)}
+#lobby{background:linear-gradient(#0c1028a6,#0c1028cc)}
+.sign{position:relative;background:linear-gradient(170deg,#f6ecd0,#e9dab2 70%,#d9c79c);color:var(--navy);border:7px solid #b8402f;border-radius:26px;box-shadow:0 0 0 3px var(--navy),8px 10px 0 #0c1028aa,inset 0 0 0 3px #f8f1dc,inset 0 0 40px #b5713c33;padding:26px 30px}
+.signpost{display:flex;flex-direction:column;align-items:center}
+.signpost .sign{width:min(400px,88vw)}
+.legs{display:flex;gap:150px}.legs i{width:16px;height:16vh;background:linear-gradient(90deg,#3a4160,#1c2240);border:2px solid var(--navy2)}
+.bolt{position:absolute;width:11px;height:11px;border-radius:50%;background:#8a8f9c;border:2px solid var(--navy)}
+.b1{left:12px;top:12px}.b2{right:12px;top:12px}.b3{left:12px;bottom:12px}.b4{right:12px;bottom:12px}
+.sign h1.logo{font-size:clamp(34px,4.2vw,50px);color:var(--navy);text-shadow:3px 3px 0 #e2b23c;transform:none;text-align:center;letter-spacing:.04em}
+.sign .tag{color:#6a2337;text-align:center;margin:10px 0 16px;font-size:12px;font-weight:800}
+.sign label.small{color:#6a2337;font-weight:800}
+.field{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-bottom:12px}
+.sbtn{display:block;width:100%;font-size:26px;padding:10px 16px;margin:9px 0;border:4px solid var(--navy);border-radius:12px;background:#efe3c0;color:var(--navy);box-shadow:4px 4px 0 var(--navy);text-align:center}
+.sbtn.go{background:linear-gradient(#f6cf52,#e2b23c)}.sbtn.go:hover{background:#ffd95e}
+.sbtn.plain{background:transparent;box-shadow:none;border-color:transparent;border-top:2px solid #141a3a33}
+.sbtn span{float:right}
+.joinrow{display:flex;gap:10px;align-items:center}.joinrow .sbtn{flex:1}
+.sign .err{color:#b8402f;text-align:center}
+#lobby .wrap{width:min(1120px,95vw);display:grid;grid-template-columns:1fr auto;gap:14px 18px;align-items:start}
+.hdr{padding:10px 26px;justify-self:start;border-radius:18px;text-align:center}.hdr small{font-weight:800;letter-spacing:.2em;font-size:12px}.hdr .disp{font-size:44px;line-height:1}
+.ticket{background:linear-gradient(170deg,#f6ecd0,#e4d4a8);color:var(--navy);border:3px solid var(--navy);border-radius:10px;padding:10px 16px;box-shadow:5px 5px 0 #0c1028aa;position:relative;font-weight:800;
+  -webkit-mask:radial-gradient(circle 9px at 0 50%,transparent 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 9px at 100% 50%,transparent 98%,#000) right/51% 100% no-repeat;mask:radial-gradient(circle 9px at 0 50%,transparent 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 9px at 100% 50%,transparent 98%,#000) right/51% 100% no-repeat}
+.ticket label.small{color:#6a2337}
+.codeT{text-align:center;min-width:230px;max-width:300px}.codeT .codebox{font-size:46px;color:var(--navy);letter-spacing:.12em}
+.codeT .sbtn{font-size:18px;padding:6px;margin:6px 0}
+.codeT .invite{font-size:11px;max-width:260px;background:#fff8e6;color:var(--navy);border:1px dashed var(--navy);margin:0 auto}
+#inviteNote{font-size:10px;font-weight:600;color:#5a4a3a;margin-top:4px;line-height:1.25;max-width:260px}
+.teams{grid-column:1/3;display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:center}
+#lobby .team{min-height:190px;border:5px solid;border-radius:16px;padding:14px 14px 10px;box-shadow:0 0 0 3px var(--navy),6px 6px 0 #0c1028aa;position:relative}
+#lobby .team.t0{background:#4f9d98;border-color:#2f6f73}#lobby .team.t1{background:#e0603f;border-color:#a93a26}
+#lobby .team h3{position:absolute;top:-24px;left:50%;transform:translateX(-50%);margin:0;background:#f3e6c4;border:3px solid var(--navy);border-radius:8px;padding:2px 18px;font-size:24px;white-space:nowrap}
+#lobby .team.t0 h3{color:#2f6f73}#lobby .team.t1 h3{color:#c2432c}
+#lobby .slot{background:#f8f1dc;color:var(--navy);border:3px solid var(--navy);border-radius:10px;padding:9px 12px;margin:8px 0;font-size:17px}
+#lobby .slot.bot{opacity:.8;font-style:normal;background:#e9dfc4}
+#lobby .slot.me{outline:3px solid #f6cf52}
+.tagb{font-size:10px;border:2px solid var(--navy);border-radius:5px;padding:1px 5px;margin-left:6px;background:#fff}.tagb.host{background:#f6cf52}
+.swap{background:linear-gradient(#e9c65a,#c79a2e);border:4px solid var(--navy);border-radius:14px;padding:16px 14px;font-size:20px;line-height:1.1;color:var(--navy);box-shadow:4px 4px 0 var(--navy)}
+#lobby .ops{grid-column:1/3}
+#lobby .op{background:#141a3ae6}
+.foot{grid-column:1/3;display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap}
+.mapT{font-size:14px;line-height:1.5}
+.startcol{display:flex;flex-direction:column;align-items:flex-end;gap:4px}.startcol .sbtn{width:auto;padding:14px 34px;font-size:32px;margin:0}
+#lobHint{font-size:12px;color:var(--cream2)}
 </style>
 </head>
 <body>
@@ -150,34 +195,40 @@ input[type=range]{width:100%;accent-color:var(--brass)}
 <div id="click" class="disp">CLICK TO PLAY</div>
 
 <div id="menu" class="screen on">
-  <h1 class="logo disp">AFTER<span>GLOW</span><br/>ARENA</h1>
-  <div class="tag">3v3 hero shooter · The Last Lido</div>
-  <div class="card">
-    <div class="row" style="margin-bottom:14px"><label class="small">Your name</label><input type="text" id="name" maxlength="14" /></div>
-    <div class="row">
-      <button class="big go disp" id="btnCreate">CREATE ROOM</button>
-      <span style="opacity:.6">or</span>
-      <input type="text" class="code" id="code" maxlength="4" placeholder="CODE" />
-      <button class="big disp" id="btnJoin">JOIN</button>
+  <div class="signpost">
+    <div class="sign">
+      <i class="bolt b1"></i><i class="bolt b2"></i><i class="bolt b3"></i><i class="bolt b4"></i>
+      <h1 class="logo disp">AFTERGLOW<br/>ARENA</h1>
+      <div class="tag">3v3 hero shooter · The Last Lido</div>
+      <div class="field"><label class="small">Your name</label><input type="text" id="name" maxlength="14" /></div>
+      <button class="sbtn go disp" id="btnCreate">CREATE ROOM <span>◀</span></button>
+      <div class="joinrow"><input type="text" class="code" id="code" maxlength="4" placeholder="CODE" /><button class="sbtn disp" id="btnJoin">JOIN</button></div>
+      <button class="sbtn plain disp" id="btnSettings0">SETTINGS</button>
+      <div class="err" id="menuErr"></div>
     </div>
-    <div class="err" id="menuErr"></div>
+    <div class="legs"><i></i><i></i></div>
   </div>
-  <div class="row" style="margin-top:16px"><button class="ghost" id="btnSettings0">Settings</button></div>
 </div>
 
 <div id="lobby" class="screen">
   <div class="wrap">
-    <div class="top card">
-      <div><label class="small">Room code</label><div class="codebox disp" id="lobCode">----</div></div>
-      <div><label class="small">Invite link — send this to your brother</label><div class="row"><div class="invite" id="invite"></div><button id="btnCopy">Copy</button></div><div id="inviteNote" style="font-size:11px;color:var(--cream2);margin-top:4px;max-width:520px"></div></div>
+    <div class="hdr sign"><small>AFTERGLOW ARENA</small><div class="disp">PRIVATE MATCH</div></div>
+    <div class="ticket codeT">
+      <label class="small">Room code</label><div class="codebox disp" id="lobCode">----</div>
+      <button class="sbtn go disp" id="btnCopy">COPY INVITE</button>
+      <div class="invite" id="invite"></div><div id="inviteNote"></div>
     </div>
-    <div class="team t0 card" id="team0"></div>
-    <div class="team t1 card" id="team1"></div>
+    <div class="teams">
+      <div class="team t0" id="team0"></div>
+      <button class="swap disp" id="btnSwapTeam">⇄<br/>SWAP<br/>TEAM</button>
+      <div class="team t1" id="team1"></div>
+    </div>
     <div class="ops" id="ops"></div>
-    <div class="bottom card">
-      <div class="row"><label class="small">Bots</label><select id="diff"><option value="0">Gentle</option><option value="1">Normal</option><option value="2">Sharp</option></select>
-        <button class="ghost" id="btnSpec">Watch as spectator</button><button class="ghost" id="btnSettings1">Settings</button><button class="ghost" id="btnLeave">Leave</button></div>
-      <div class="row"><span id="lobHint" style="font-size:13px;color:var(--cream2)"></span><button class="big go disp" id="btnStart">START MATCH</button></div>
+    <div class="foot">
+      <div class="ticket mapT"><div><b>MAP:</b> THE LAST LIDO</div><div><b>MODE:</b> CAPTURE THE POINT</div>
+        <div class="row" style="margin-top:6px"><label class="small">Bots</label><select id="diff"><option value="0">Gentle</option><option value="1">Normal</option><option value="2">Sharp</option><option value="3">Practice (hold fire)</option></select></div></div>
+      <div class="row"><button class="ghost" id="btnSpec">Watch as spectator</button><button class="ghost" id="btnSettings1">Settings</button><button class="ghost" id="btnLeave">Leave</button></div>
+      <div class="startcol"><span id="lobHint"></span><button class="sbtn go big disp" id="btnStart">START MATCH ▶</button></div>
     </div>
   </div>
 </div>

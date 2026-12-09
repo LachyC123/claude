@@ -37,7 +37,7 @@ export const TEAM_CSS = ['#4aa8ff', '#ff5b4a'];
 // --- Slipstream ---
 export const STREAM = { recMax: 2.6, recSpeedMul: 1.35, sample: 0.5, minLen: 3, life: 10, speed: 14.5, halfW: 1.3 };
 // --- Bumper ---
-export const BUMPER = { r: 0.95, life: 22, range: 9, baseH: 7.5, baseV: 10.5, inH: 0.25, inV: 0.36, inCap: 16, cd: 0.7 };
+export const BUMPER = { r: 0.95, life: 22, range: 9, baseH: 7.5, baseV: 10.5, inH: 0.38, inV: 0.55, inFloor: 7, inCap: 10, cd: 0.7 };
 // --- Breaker wave ---
 export const WAVE = { cast: 0.55, speed: 16, life: 1.7, halfW: 4, depth: 1.8, dmg: 45, pop: 6.5 };
 // --- Multiball ---

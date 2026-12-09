@@ -36,6 +36,7 @@ export class Ui {
     $('btnCopy').onclick = () => { navigator.clipboard?.writeText($('invite').textContent || '').then(() => this.toast('Invite link copied'), () => this.toast('Select the link and copy it')); };
     $('btnStart').onclick = () => { h.click(); h.start(); };
     $('btnSpec').onclick = () => h.lobby({ team: SPEC });
+    $('btnSwapTeam').onclick = () => { h.click(); const me = this.room?.players.find((p) => p.id === this.myId); h.lobby({ team: me && me.team === 0 ? 1 : 0 }); };
     $('btnLeave').onclick = $('btnPauseLeave').onclick = () => h.leave();
     $('btnRematch').onclick = () => { h.click(); h.rematch(false); };
     $('btnSwap').onclick = () => { h.click(); h.rematch(true); };
@@ -53,9 +54,11 @@ export class Ui {
     bind('setSens', 'vSens', 'sens', (v) => v.toFixed(2)); bind('setVol', 'vVol', 'volume', (v) => Math.round(v * 100) + '%'); bind('setShake', 'vShake', 'shake', (v) => Math.round(v * 100) + '%');
     const sq = $<HTMLSelectElement>('setQ'); sq.value = String(settings.quality);
     sq.onchange = () => { settings.quality = +sq.value; saveSettings(); h.settingsChanged(); };
-    for (const b of document.querySelectorAll('button')) b.addEventListener('mouseenter', () => {});
+    addEventListener('resize', () => this.fit());
   }
 
+  /** scale the lobby to fit short windows */
+  fit() { const w = document.querySelector<HTMLElement>('#lobby .wrap'); if (w) (w.style as any).zoom = String(Math.min(1, innerHeight / 830, innerWidth / 1160)); }
   show(name: string | null) { for (const s of this.screens) $(s).classList.toggle('on', s === name); }
   isOpen(name: string) { return $(name).classList.contains('on'); }
   menuError(msg: string) { $('menuErr').textContent = msg; }
@@ -85,17 +88,16 @@ export class Ui {
 
   renderLobby() {
     const r = this.room; if (!r) return;
+    this.fit();
     $('lobCode').textContent = r.code;
     const inv = this.inviteUrl(); $('invite').textContent = inv.url; $('inviteNote').textContent = inv.note;
     const me = r.players.find((p) => p.id === this.myId);
     for (const t of [0, 1]) {
       const list = r.players.filter((p) => p.team === t && !p.bot);
-      let html = `<h3 class="disp">${TEAM_NAMES[t]} ${t === 0 ? '●' : '◆'}</h3>`;
-      for (const p of list) html += `<div class="slot ${p.id === this.myId ? 'me' : ''}"><span>${esc(p.name)}${p.host ? ' ★' : ''}${p.conn ? '' : ' (away)'}</span><small>${OP_ICON[p.op]} ${OPS[p.op].name}</small></div>`;
-      for (let i = list.length; i < 3; i++) html += `<div class="slot bot"><span>Bot fills this slot</span><small>🤖</small></div>`;
-      if (me && me.team !== t) html += `<button data-team="${t}" style="margin-top:8px">Join ${TEAM_NAMES[t]}</button>`;
+      let html = `<h3 class="disp">${t === 0 ? '●' : '◆'} TEAM ${TEAM_NAMES[t]}</h3>`;
+      for (const p of list) html += `<div class="slot ${p.id === this.myId ? 'me' : ''}"><span>${p.id === this.myId ? '👑 ' : ''}${esc(p.name)}${p.id === this.myId ? '<span class="tagb">YOU</span>' : ''}${p.host ? '<span class="tagb host">HOST</span>' : ''}${p.conn ? '' : ' (away)'}</span><small>${OP_ICON[p.op]} ${OPS[p.op].name}</small></div>`;
+      for (let i = list.length; i < 3; i++) html += `<div class="slot bot"><span>🤖 BOT</span><span class="tagb">BOT</span></div>`;
       const el = $('team' + t); el.innerHTML = html;
-      el.querySelector('button')?.addEventListener('click', () => this.h.lobby({ team: t }));
     }
     const specs = r.players.filter((p) => p.team === SPEC);
     $('ops').innerHTML = OP_IDS.map((id) => { const o = OPS[id]; return `<div class="op ${me?.op === id ? 'sel' : ''}" data-op="${id}"><div class="role">${o.role}</div><h4 class="disp">${OP_ICON[id]} ${o.name}</h4><p>${o.blurb}</p><p><b>${o.abilityName}</b> — ${o.abilityHelp}</p><p><b>${o.ultName}</b> — ${o.ultHelp}</p></div>`; }).join('');
@@ -104,7 +106,8 @@ export class Ui {
     $('btnSpec').style.display = me?.team === SPEC ? 'none' : '';
     const humans = r.players.filter((p) => !p.bot && p.team !== SPEC).length;
     $('lobHint').textContent = (me?.team === SPEC ? 'You are spectating. ' : '') + `${humans} player${humans === 1 ? '' : 's'} ready${specs.length ? `, ${specs.length} watching` : ''} · bots fill to 3v3`;
-    $('btnStart').textContent = humans === 0 ? 'WATCH BOT MATCH' : 'START MATCH';
+    $('btnStart').textContent = humans === 0 ? 'WATCH BOT MATCH ▶' : 'START MATCH ▶';
+    $('btnSwapTeam').innerHTML = me?.team === SPEC ? '⇄<br/>JOIN<br/>A TEAM' : '⇄<br/>SWAP<br/>TEAM';
   }
   private renderPauseOps() {
     const me = this.room?.players.find((p) => p.id === this.myId); if (!me) return;

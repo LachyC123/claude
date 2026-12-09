@@ -1,0 +1,13 @@
+# Render blueprint: New > Blueprint > pick this repo. Gives an https:// URL with secure WebSockets (wss://).
+services:
+  - type: web
+    name: afterglow-arena
+    runtime: node
+    rootDir: afterglow-arena
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

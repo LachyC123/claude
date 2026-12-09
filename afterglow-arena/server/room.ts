@@ -108,7 +108,7 @@ export class Room {
         this.broadcastRoom();
         break;
       }
-      case 'set': this.difficulty = Math.max(0, Math.min(2, m.difficulty | 0)); this.broadcastRoom(); break;
+      case 'set': this.difficulty = Math.max(0, Math.min(3, m.difficulty | 0)); this.broadcastRoom(); break;
       case 'start': if (this.phase === 'lobby') this.startMatch(); break;
       case 'rematch':
         if (this.phase === 'ended') {

@@ -12,6 +12,7 @@ const DIFF = [
   { err: 0.13, react: 0.6, turn: 4.5, burst: 0.6 },
   { err: 0.075, react: 0.4, turn: 6.5, burst: 0.8 },
   { err: 0.04, react: 0.24, turn: 9, burst: 0.95 },
+  { err: 0.1, react: 0.5, turn: 5, burst: 0 }, // practice: bots play the objective but hold fire
 ];
 
 export class Bot {
@@ -124,7 +125,7 @@ export class Bot {
         if (safe) { wx = wx * 0.4 + rx * this.strafe; wz = wz * 0.4 + rz * this.strafe; moving = true; }
       } else if (this.mode !== 'retreat') { wx += rx * this.strafe * 0.45; wz += rz * this.strafe * 0.45; }
       // ultimates when a fight is actually on
-      if (p.ult >= 100 && visible && Math.abs(dy) < 0.25 && dist < (p.op === 'riptide' ? 20 : 16) && dist > 3) room.actUlt(p);
+      if (d.burst > 0 && p.ult >= 100 && visible && Math.abs(dy) < 0.25 && dist < (p.op === 'riptide' ? 20 : 16) && dist > 3) room.actUlt(p);
     } else if (moving) {
       const dy = angDiff(Math.atan2(-wx, -wz), this.yaw);
       this.yaw += Math.max(-7 * DT, Math.min(7 * DT, dy));
