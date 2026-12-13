@@ -6,6 +6,7 @@
 #include "ArenaWorld.generated.h"
 
 class UStaticMeshComponent;
+class UPrimitiveComponent;
 class UMaterialInstanceDynamic;
 class UStaticMesh;
 class UMaterialInterface;

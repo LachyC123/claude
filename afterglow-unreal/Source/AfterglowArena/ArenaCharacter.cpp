@@ -20,6 +20,7 @@
 #include "Net/UnrealNetwork.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Runtime/Launch/Resources/Version.h"
 
 // ============================================================================ movement
 UArenaMovement::UArenaMovement()
@@ -231,7 +232,7 @@ namespace
 		if (!bTried) { bTried = true; M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_ArenaRim.M_ArenaRim"), nullptr, LOAD_NoWarn | LOAD_Quiet); }
 		return M.Get();
 	}
-	FLinearColor H(uint32 X) { return FLinearColor(FColor((X >> 16) & 255, (X >> 8) & 255, X & 255)); }
+	FLinearColor Rgb(uint32 X) { return FLinearColor(FColor((uint8)((X >> 16) & 255), (uint8)((X >> 8) & 255), (uint8)(X & 255))); }
 }
 
 void AArenaCharacter::BuildVisual()
@@ -284,6 +285,7 @@ void AArenaCharacter::BuildVisual()
 		BuildFallback();
 	}
 	// team ring under the feet: identity at a glance from any angle
+	if (Ring) Ring->DestroyComponent(); // rebuilt on operator/team change: don't stack rings
 	Ring = NewObject<UStaticMeshComponent>(this);
 	Ring->SetStaticMesh(AArenaWorld::Cylinder()); Ring->SetupAttachment(Body);
 	Ring->SetRelativeLocation(FVector(0, 0, 3)); Ring->SetRelativeScale3D(FVector(1.1f, 1.1f, 0.02f));
@@ -312,23 +314,23 @@ void AArenaCharacter::BuildFallback()
 	if (Op == EArenaOp::Riptide)
 	{
 		// LIDO RESCUE skater: orange jacket, navy wetsuit, water tank, arm cannon, inline skates
-		const FLinearColor Jacket = H(0xe0582e), Navy = H(0x1f2a44), Skin = H(0xe0a988), Tank = H(0x7fe0ea), Brass = H(0xd4a33a), Grey = H(0x8a8f99);
+		const FLinearColor Jacket = Rgb(0xe0582e), Navy = Rgb(0x1f2a44), Skin = Rgb(0xe0a988), Tank = Rgb(0x7fe0ea), Brass = Rgb(0xd4a33a), Grey = Rgb(0x8a8f99);
 		LegL = Pivot(FVector(0, -14, 92)); LegR = Pivot(FVector(0, 14, 92));
 		for (UStaticMeshComponent* L : { LegL.Get(), LegR.Get() })
 		{
 			P(L, Cyl, FVector(0, 0, -42), FVector(0.2f, 0.2f, 0.84f), Navy);
-			P(L, Sph, FVector(6, 0, -45), FVector(0.2f), H(0x2a2a2a)); // knee pad
-			P(L, Cube, FVector(6, 0, -84), FVector(0.38f, 0.17f, 0.16f), H(0x7a5236)); // boot
+			P(L, Sph, FVector(6, 0, -45), FVector(0.2f), Rgb(0x2a2a2a)); // knee pad
+			P(L, Cube, FVector(6, 0, -84), FVector(0.38f, 0.17f, 0.16f), Rgb(0x7a5236)); // boot
 			for (int32 w = 0; w < 3; w++) P(L, Cyl, FVector(-6 + w * 12, 0, -95), FVector(0.1f, 0.1f, 0.04f), Tank, FRotator(0, 0, 90));
 		}
 		P(Body, Cube, FVector(0, 0, 128), FVector(0.36f, 0.5f, 0.55f), Jacket);
 		P(Body, Cube, FVector(17, 0, 128), FVector(0.04f, 0.2f, 0.5f), Navy);
-		P(Body, Cube, FVector(0, 0, 103), FVector(0.37f, 0.51f, 0.08f), H(0xb8452a)); // jacket hem
-		P(Body, Cube, FVector(0, 0, 126), FVector(0.38f, 0.52f, 0.05f), H(0x333333)); // harness strap
+		P(Body, Cube, FVector(0, 0, 103), FVector(0.37f, 0.51f, 0.08f), Rgb(0xb8452a)); // jacket hem
+		P(Body, Cube, FVector(0, 0, 126), FVector(0.38f, 0.52f, 0.05f), Rgb(0x333333)); // harness strap
 		Head = Pivot(FVector(0, 0, 160));
 		P(Head, Sph, FVector(0, 0, 14), FVector(0.3f, 0.26f, 0.32f), Skin);
-		P(Head, Sph, FVector(-2, 0, 25), FVector(0.3f, 0.27f, 0.14f), H(0xb08a4a)); // hair
-		P(Head, Cube, FVector(13, 0, 18), FVector(0.03f, 0.18f, 0.03f), H(0x1a1a1a)); // brow
+		P(Head, Sph, FVector(-2, 0, 25), FVector(0.3f, 0.27f, 0.14f), Rgb(0xb08a4a)); // hair
+		P(Head, Cube, FVector(13, 0, 18), FVector(0.03f, 0.18f, 0.03f), Rgb(0x1a1a1a)); // brow
 		// water tank with brass caps and a hose
 		P(Body, Cyl, FVector(-26, 0, 138), FVector(0.34f, 0.34f, 0.55f), Tank);
 		P(Body, Cyl, FVector(-26, 0, 168), FVector(0.22f, 0.22f, 0.08f), Brass);
@@ -339,12 +341,12 @@ void AArenaCharacter::BuildFallback()
 		P(ArmR, Cube, FVector(0, 0, -20), FVector(0.16f, 0.16f, 0.4f), Jacket);
 		P(ArmR, Cyl, FVector(18, 0, -40), FVector(0.17f, 0.17f, 0.46f), Grey, FRotator(-90, 0, 0)); // water cannon
 		P(ArmR, Cyl, FVector(42, 0, -40), FVector(0.12f, 0.12f, 0.08f), Tank, FRotator(-90, 0, 0));
-		P(ArmR, Cyl, FVector(-4, 0, -40), FVector(0.06f, 0.06f, 0.5f), H(0xa0a0a0), FRotator(-50, 0, 0)); // hose
+		P(ArmR, Cyl, FVector(-4, 0, -40), FVector(0.06f, 0.06f, 0.5f), Rgb(0xa0a0a0), FRotator(-50, 0, 0)); // hose
 	}
 	else
 	{
 		// tin-toy change machine: red boxy body, cream front panel, brass coin slot, goggle eyes
-		const FLinearColor Red = H(0xc23a30), Cream = H(0xefe2c4), Brass = H(0xc9973a), Grey = H(0x80858f), Dark = H(0x2a2a30), Teal = H(0x5fb3b0);
+		const FLinearColor Red = Rgb(0xc23a30), Cream = Rgb(0xefe2c4), Brass = Rgb(0xc9973a), Grey = Rgb(0x80858f), Dark = Rgb(0x2a2a30), Teal = Rgb(0x5fb3b0);
 		LegL = Pivot(FVector(0, -17, 82)); LegR = Pivot(FVector(0, 17, 82));
 		for (UStaticMeshComponent* L : { LegL.Get(), LegR.Get() })
 		{
@@ -365,7 +367,7 @@ void AArenaCharacter::BuildFallback()
 		for (float Y : { -8.f, 8.f })
 		{
 			P(Head, Cyl, FVector(19, Y, 18), FVector(0.13f, 0.13f, 0.06f), Brass, FRotator(90, 0, 0));
-			P(Head, Cyl, FVector(21, Y, 18), FVector(0.08f, 0.08f, 0.04f), H(0xbfe6ff), FRotator(90, 0, 0));
+			P(Head, Cyl, FVector(21, Y, 18), FVector(0.08f, 0.08f, 0.04f), Rgb(0xbfe6ff), FRotator(90, 0, 0));
 		}
 		ArmL = Pivot(FVector(0, -40, 146)); ArmR = Pivot(FVector(0, 40, 146));
 		for (UStaticMeshComponent* A : { ArmL.Get(), ArmR.Get() })
@@ -472,7 +474,7 @@ void AArenaCharacter::Tick(float Dt)
 	if (!bVisualBuilt || BuiltOp != Op || BuiltTeam != Team) BuildVisual();
 	if (HasAuthority())
 	{
-		History.Add({ GS() ? GS()->Now() : GetWorld()->GetTimeSeconds(), GetActorLocation() });
+		FPosSample Smp; Smp.T = (float)(GS() ? GS()->Now() : GetWorld()->GetTimeSeconds()); Smp.P = GetActorLocation(); History.Add(Smp);
 		if (History.Num() > 40) History.RemoveAt(0, History.Num() - 40);
 		// cache fall speed for the landing event
 		const float Vz = GetCharacterMovement()->Velocity.Z;
@@ -515,7 +517,7 @@ void AArenaCharacter::UpdateLocal(float Dt)
 		const float Kick = RecoilT < 0.15f ? (1.f - RecoilT / 0.15f) : 0.f;
 		Cam->SetRelativeRotation(FRotator(FMath::Sin(T * 47.f) * 2.2f * Shake + Kick * 0.8f * FArenaSettings::Get().Shake, FMath::Sin(T * 39.f + 2.f) * 2.2f * Shake, FMath::Sin(T * 31.f) * 1.4f * Shake));
 		const float Speed = GetVelocity().Size2D();
-		const float SpeedFov = FMath::GetMappedRangeValueClamped(FVector2D(700.f, 1700.f), FVector2D(0.f, 8.f), Speed);
+		const float SpeedFov = FMath::GetMappedRangeValueClamped(FVector2D(700.f, 1700.f), FVector2D(0.f, 8.f), (double)Speed);
 		const float Want = 100.f + SpeedFov + (Fx ? Fx->FovKick : 0.f);
 		Cam->SetFieldOfView(FMath::FInterpTo(Cam->FieldOfView, Want, Dt, 10.f));
 		const float Len = ArmLength();
@@ -612,9 +614,9 @@ void AArenaCharacter::UpdateAnim(float Dt)
 	if (LegL) LegL->SetRelativeRotation(FRotator(FMath::Sin(WalkPh) * Swing + (bRide ? 15.f : 0.f) - Air * 20.f, 0, 0));
 	if (LegR) LegR->SetRelativeRotation(FRotator(-FMath::Sin(WalkPh) * Swing - (bRide ? 15.f : 0.f) + Air * 20.f, 0, 0));
 	const float Rec = RecoilT < 0.12f ? (1.f - RecoilT / 0.12f) : 0.f;
-	const float Cast = CastAnimT < 0.5f ? FMath::Sin(FMath::Clamp(CastAnimT, 0.f, 0.5f) / 0.5f * PI) : 0.f;
-	if (ArmL) ArmL->SetRelativeRotation(FRotator(-FMath::Sin(WalkPh) * Swing * 0.8f - Cast * 120.f, 0, -8.f - (!bGround ? 35.f : 0.f)));
-	if (ArmR) ArmR->SetRelativeRotation(FRotator(FMath::Sin(WalkPh) * Swing * 0.3f + 60.f + Rec * 30.f - Cast * 120.f, 0, 8.f + (!bGround ? 35.f : 0.f)));
+	const float CastK = CastAnimT < 0.5f ? FMath::Sin(FMath::Clamp(CastAnimT, 0.f, 0.5f) / 0.5f * PI) : 0.f;
+	if (ArmL) ArmL->SetRelativeRotation(FRotator(-FMath::Sin(WalkPh) * Swing * 0.8f - CastK * 120.f, 0, -8.f - (!bGround ? 35.f : 0.f)));
+	if (ArmR) ArmR->SetRelativeRotation(FRotator(FMath::Sin(WalkPh) * Swing * 0.3f + 60.f + Rec * 30.f - CastK * 120.f, 0, 8.f + (!bGround ? 35.f : 0.f)));
 	if (Head) Head->SetRelativeRotation(FRotator(0, 0, FMath::Sin(T * 2.f) * 2.f));
 	// lean into speed, crouch when riding, bob while running
 	const float Lean = FMath::Clamp(Speed / 1500.f, 0.f, 1.f) * (bRide ? 16.f : 8.f);

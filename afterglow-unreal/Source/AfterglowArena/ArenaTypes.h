@@ -28,7 +28,7 @@ struct FOpDef
 
 namespace Arena
 {
-	static const FOpDef& Op(EArenaOp Id)
+	inline const FOpDef& Op(EArenaOp Id)
 	{
 		static const FOpDef Riptide{ TEXT("RIPTIDE"), TEXT("Rescue skater"), 220.f, 660.f, 0.30f, 4600.f, 24.f, 200.f, 34.f, 1.6f, 0, TEXT("Slipstream"), 11.f, TEXT("Breaker") };
 		static const FOpDef Clank{ TEXT("CLANK"), TEXT("Change-machine repair bot"), 260.f, 590.f, 0.46f, 3800.f, 34.f, 700.f, 30.f, 2.2f, 1, TEXT("Bumper"), 9.f, TEXT("Multiball") };
@@ -58,5 +58,5 @@ namespace Arena
 
 	static const FLinearColor TeamColor[2] = { FLinearColor(0.07f, 0.40f, 1.0f), FLinearColor(1.0f, 0.11f, 0.06f) };
 	static const TCHAR* TeamName[2] = { TEXT("BLUE"), TEXT("RED") };
-	static FColor TeamFColor(int32 T) { return T == 0 ? FColor(74, 168, 255) : T == 1 ? FColor(255, 91, 74) : FColor(230, 225, 205); }
+	inline FColor TeamFColor(int32 T) { return T == 0 ? FColor(74, 168, 255) : T == 1 ? FColor(255, 91, 74) : FColor(230, 225, 205); }
 }

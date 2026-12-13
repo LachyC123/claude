@@ -7,6 +7,7 @@
 #include "ArenaTypes.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
+#include "Engine/World.h"
 #include "Engine/Font.h"
 #include "EngineUtils.h"
 #include "Camera/PlayerCameraManager.h"

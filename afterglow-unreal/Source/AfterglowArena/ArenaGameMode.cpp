@@ -337,7 +337,7 @@ void AArenaGameMode::Fire(AArenaCharacter* C, int32 Seq, float Yaw, float Pitch,
 	const FOpDef& O = C->Def();
 	C->FireCd = O.FireInterval;
 	if (!FMath::IsFinite(Yaw) || !FMath::IsFinite(Pitch)) return;
-	Pitch = FMath::Clamp(FRotator::NormalizeAxis(Pitch), -80.f, 80.f);
+	Pitch = FMath::Clamp((float)FRotator::NormalizeAxis(Pitch), -80.f, 80.f);
 	FArenaProj P;
 	P.Id = NextProj++; P.Owner = C->PlayerId(); P.Team = C->Team; P.Kind = C->Op == EArenaOp::Riptide ? 0 : 1;
 	AArenaCharacter::MakeShot(C, Yaw, Pitch, P.P, P.V);
