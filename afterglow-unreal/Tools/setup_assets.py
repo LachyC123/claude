@@ -208,6 +208,7 @@ def import_clip(name, clip, skeleton):
         seq = EAL.load_asset(dest + "/" + want)
         # loops for the locomotion clips; root motion stays off (movement is the character's job)
         seq.set_editor_property("enable_root_motion", False)
+        seq.set_editor_property("force_root_lock", True)  # clips must not drift the mesh away from the capsule
         EAL.save_loaded_asset(seq)
     log(("imported " if ok else "FAILED to import ") + want)
 

@@ -250,6 +250,22 @@ void AArenaCharacter::BuildVisual()
 		const float Height = SK->GetBounds().BoxExtent.Z * 2.f;
 		const float Want = Op == EArenaOp::Riptide ? 182.f : 190.f;
 		GetMesh()->SetRelativeScale3D(FVector(Height > 1.f ? Want / Height : 1.f));
+		// face the actor's forward: measure where the toes point (foot -> ball) in the reference pose
+		// instead of trusting the export's axis convention
+		{
+			const FReferenceSkeleton& RS = SK->GetRefSkeleton();
+			auto CompPos = [&RS](FName Bone) -> FVector
+			{
+				int32 I = RS.FindBoneIndex(Bone);
+				if (I == INDEX_NONE) return FVector::ZeroVector;
+				FTransform T = FTransform::Identity;
+				while (I != INDEX_NONE) { T = T * RS.GetRefBonePose()[I]; I = RS.GetParentIndex(I); }
+				return T.GetLocation();
+			};
+			const FVector Toes = CompPos("ball_l") + CompPos("ball_r") - CompPos("foot_l") - CompPos("foot_r");
+			const float MeshYaw = Toes.SizeSquared2D() > 1.f ? -FMath::RadiansToDegrees(FMath::Atan2(Toes.Y, Toes.X)) : 0.f;
+			GetMesh()->SetRelativeRotation(FRotator(0, MeshYaw, 0));
+		}
 		auto A = [&](const TCHAR* Clip) { return LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/Characters/%s/A_%s_%s.A_%s_%s"), *Name, *Name, Clip, *Name, Clip), nullptr, LOAD_NoWarn | LOAD_Quiet); };
 		AnimIdle = A(TEXT("Idle")); AnimRun = A(TEXT("Run")); AnimJump = A(TEXT("Jump")); AnimSurf = A(TEXT("Surf")); AnimHit = A(TEXT("Hit")); AnimWin = A(TEXT("Win"));
 		GetMesh()->SetAnimationMode(EAnimationMode::AnimationSingleNode);
