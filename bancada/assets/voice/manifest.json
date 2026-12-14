@@ -1,0 +1,57 @@
+{
+ "kickoff": [
+  "kickoff_0.mp3",
+  "kickoff_1.mp3"
+ ],
+ "goal": [
+  "goal_0.mp3",
+  "goal_2.mp3"
+ ],
+ "stamp": [
+  "stamp_0.mp3",
+  "stamp_1.mp3"
+ ],
+ "steal": [
+  "steal_0.mp3",
+  "steal_1.mp3"
+ ],
+ "juke": [
+  "juke_0.mp3"
+ ],
+ "block": [
+  "block_0.mp3"
+ ],
+ "save": [
+  "save_0.mp3",
+  "save_1.mp3"
+ ],
+ "express": [
+  "express_0.mp3"
+ ],
+ "registered": [
+  "registered_0.mp3"
+ ],
+ "overtime": [
+  "overtime_0.mp3"
+ ],
+ "final": [
+  "final_0.mp3"
+ ],
+ "team0": [
+  "team0_0.mp3"
+ ],
+ "team1": [
+  "team1_0.mp3"
+ ],
+ "stay": [
+  "stay_0.mp3",
+  "stay_1.mp3"
+ ],
+ "push": [
+  "push_0.mp3",
+  "push_1.mp3"
+ ],
+ "call": [
+  "call_0.mp3"
+ ]
+}

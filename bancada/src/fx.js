@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { rand } from './consts.js';
 
+const Z = new THREE.Vector3(0, 0, 1);
+
 // Particles: confetti on goals, sweat and dust on hits, impact rings, ball trails.
 export class FX {
   constructor(scene) {
@@ -64,6 +66,13 @@ export class FX {
       this.bitList.push({ p: pos.clone(), v, life: rand(0.2, 0.45), max: 0.45, s: rand(0.06, 0.12), col: new THREE.Color(col), g: 12 });
     }
   }
+  // speed streaks thrown off a big hit, along the hit direction
+  streaks(pos, d, n = 10) {
+    for (let i = 0; i < n && this.bitList.length < this.max; i++) {
+      const v = new THREE.Vector3(d.x + rand(-0.5, 0.5), rand(-0.1, 0.5), d.z + rand(-0.5, 0.5)).normalize().multiplyScalar(rand(10, 20));
+      this.bitList.push({ p: new THREE.Vector3(pos.x + rand(-0.3, 0.3), pos.y + rand(-0.4, 0.4), pos.z + rand(-0.3, 0.3)), v, life: rand(0.12, 0.24), max: 0.24, s: rand(0.04, 0.07), col: new THREE.Color(0xffffff), g: 0, st: rand(8, 16) });
+    }
+  }
   ring(pos, col = 0xffffff, size = 3, life = 0.35, y = 0.08) {
     const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 20), new THREE.MeshBasicMaterial({ color: col, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
     m.rotation.x = -Math.PI / 2; m.position.set(pos.x, y, pos.z); this.scene.add(m);
@@ -105,7 +114,9 @@ export class FX {
     }
     for (const b of this.bitList) {
       const s = b.s * Math.min(1, b.life / b.max * 2);
-      this._q.identity(); this._s.set(s, s, s); m.compose(b.p, this._q, this._s);
+      if (b.st) { this._p.copy(b.v).normalize(); this._q.setFromUnitVectors(Z, this._p); this._s.set(s, s, s * b.st); }
+      else { this._q.identity(); this._s.set(s, s, s); }
+      m.compose(b.p, this._q, this._s);
       this.bits.setMatrixAt(n, m); this.bits.setColorAt(n, b.col); n++;
     }
     this.bits.count = n; this.bits.instanceMatrix.needsUpdate = true; if (this.bits.instanceColor) this.bits.instanceColor.needsUpdate = true;

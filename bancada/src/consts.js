@@ -1,4 +1,4 @@
-// Pitch: x runs goal to goal, z across, y up. BIBS (team 0) defend -x and attack +x.
+// Court: x runs goal to goal, z across, y up. FORGE (team 0) defend -x and attack +x.
 export const HALF_L = 22;
 export const HALF_W = 13;
 export const WALL_TOP = 9;          // invisible containment height
@@ -6,7 +6,7 @@ export const CEIL = 12;
 
 // Goals sit in the end walls, mouth on the line x = ±HALF_L.
 export const GOAL = { halfW: 2.7, h: 2.4, depth: 1.8, postR: 0.1 };
-export const CREASE_R = 4.4;        // keeper's area: outfield players can't stand in it
+export const CREASE_R = 4.4;        // the box: one defender at a time, no attackers. Whoever is in it keeps goal.
 
 export const GRAV = 24;
 export const BALL_R = 0.38;
@@ -20,10 +20,11 @@ export const ACCEL = 46;
 
 export const CATCH_MAX_SPEED = 23;  // faster balls deflect off bodies instead of being caught
 
-export const TEAM_COLORS = [0xe2a43a, 0x39a6d6];
-export const TEAM_DARK = [0x5a3a0a, 0x0e3a52];
-export const KEEPER_COLORS = [0x52c25a, 0xd8508f];
-export const TEAM_NAMES = ['BIBS', 'SHIRTS'];
+export const TEAM_COLORS = [0xf07a28, 0x2f86e8];
+export const TEAM_DARK = [0x5a2408, 0x0c2a5a];
+export const KEEPER_COLORS = [0xf07a28, 0x2f86e8];
+export const TEAM_NAMES = ['FORGE', 'VOLT'];
+export const TEAM_SIZE = 3;
 
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;

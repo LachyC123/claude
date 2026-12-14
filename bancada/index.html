@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b0d10">
 <title>BANCADA</title>
-<meta name="claude:search" content="An original arcade 2v2 sports game in a municipal sports hall at night: carry the ball, shoulder-charge and dive-tackle opponents, and beat a CPU goalkeeper with drives, benders, lobs and one-timers. Low-res late-90s 3D look, padded boards, metal bleachers and a stomping crowd. Plays with keyboard, gamepads or touch against CPU teams or friends.">
+<meta name="claude:search" content="An original arcade 3v3 pro sport in a high-roofed arena: carry the ball, shoulder-charge and dive-tackle opponents off their feet, and score past whoever has dropped back into goal with drives, benders, lobs and one-timers. No fixed keeper: step into your own box to keep goal with catch, leap and dive controls and a camera behind you, or tell a teammate to stay back. Low-res late-90s 3D look, LED boards, a centre-hung scoreboard and two tiers of fans. Keyboard, gamepads or touch, against CPU teams or friends.">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/jsm/"}}</script>
 </head>
@@ -14,14 +14,16 @@
 
 <div id="hud" class="hidden">
   <div id="board">
-    <div class="team t0"><span class="tname">BIBS</span><b id="s0">0</b></div>
+    <div class="team t0"><span class="tname">FORGE</span><b id="s0">0</b></div>
     <div id="clockbox"><div id="clock">3:00</div><div id="period"></div></div>
-    <div class="team t1"><b id="s1">0</b><span class="tname">SHIRTS</span></div>
+    <div class="team t1"><b id="s1">0</b><span class="tname">VOLT</span></div>
   </div>
   <div id="tags"></div>
   <div id="callout"><div id="calloutMain"></div><div id="calloutSub"></div></div>
   <div id="ticker"></div>
   <div id="countdown"></div>
+  <div id="orders"></div>
+  <div id="gkhint"></div>
   <div id="pausebtn" title="Pause">II</div>
   <div id="touch" class="hidden">
     <div id="stick"><i></i></div>
@@ -31,13 +33,15 @@
       <button data-b="pass">PASS</button>
       <button data-b="tackle">TACKLE<small>SPIN</small></button>
       <button data-b="sprint">SPRINT</button>
+      <button data-b="cmd">ORDER<small>stay/push</small></button>
     </div>
   </div>
 </div>
 
 <div id="menu" class="screen">
-  <div class="logo"><span>BAN</span><span>CADA</span></div>
-  <p class="tag">Two-a-side carry ball with a keeper in each goal. Played in the municipal pavilion after the futsal kids go home, in front of whoever stayed to watch.</p>
+  <img class="logoimg" src="assets/arena/logo_bancada.png" alt="BANCADA">
+  <div class="crests"><img src="assets/arena/logo_forge.png" alt="">FORGE vs VOLT<img src="assets/arena/logo_volt.png" alt=""></div>
+  <p class="tag">Three a side, no fixed keeper. Whoever drops into the box keeps goal, so somebody has to stay back. Fifteen thousand people, and every big hit shakes the building.</p>
   <div class="mbtns">
     <button id="btnPlay" class="big">PLAY</button>
     <button id="btnHow">HOW TO PLAY</button>
@@ -48,10 +52,10 @@
 
 <div id="lobby" class="screen hidden">
   <h2>PICK SIDES</h2>
-  <p class="sub">Press any action button on a keyboard or gamepad to join. Left / right picks your side. You play one player for the whole match. Keepers are always CPU. Empty spots go to the CPU.</p>
+  <p class="sub">Press any action button on a keyboard or gamepad to join. Left / right picks your side. You play one athlete for the whole match. Up to three people a side; empty spots go to the CPU.</p>
   <div id="slots">
-    <div class="side s0"><h3>BIBS</h3><div class="list" id="list0"></div></div>
-    <div class="side s1"><h3>SHIRTS</h3><div class="list" id="list1"></div></div>
+    <div class="side s0"><h3>FORGE</h3><div class="list" id="list0"></div></div>
+    <div class="side s1"><h3>VOLT</h3><div class="list" id="list1"></div></div>
   </div>
   <div class="row">
     <label>CPU <select id="optDiff"><option value="0">Casual</option><option value="1" selected>Regular</option><option value="2">Ringer</option></select></label>
@@ -70,30 +74,38 @@
   <div class="howgrid">
     <div class="card">
       <h4>Score</h4>
-      <p>Carry the ball and throw it past the <b>keeper</b> into their goal. Every goal is 1. First to 7, or most goals at the horn. A tie goes to sudden death.<br>The shaded half-circle is the <b>keeper's area</b>. Only the keeper stands in it, so you shoot from outside.</p>
+      <p>Carry the ball and throw it into their goal. Every goal is 1. First to 7, or most goals at the horn. A tie goes to sudden death.<br>There is no keeper. The painted circle is the <b>box</b>: attackers can't go in, and one defender at a time can. <b>Whoever is in their own box keeps goal.</b> Leave it empty and they're shooting at an open net.</p>
+    </div>
+    <div class="card">
+      <h4>Keeping goal</h4>
+      <p>Walk into your box and you're the keeper. Nobody can tackle you in there.<br><b>SHOOT</b>: hands up to catch. Get them up just before it arrives and you <b>CLAIM</b> anything. Late, and you only parry it.<br><b>LOB</b>: leap for a high one. <b>TACKLE</b>: dive the way you're pushing.<br>With the ball: PASS throws it out, LOB punts it long. Six seconds, then it goes. Playing alone, the camera drops in behind you while the ball is in your half.</p>
     </div>
     <div class="card">
       <h4>Shots</h4>
-      <p><b>Drive</b>: hold SHOOT to charge, release. Harder shots fly higher. The top corners are hard for keepers to reach.<br><b>Bender</b>: hold left/right across the goal as you release. It swings out wide and curls back in, and keepers read it late.<br><b>Lob</b>: a chip that drops under the bar. Use it when the keeper has come off the line.<br><b>One-timer</b>: press SHOOT while a pass is on its way to you. You hit it first time, faster than the keeper can react.</p>
+      <p><b>Drive</b>: hold SHOOT to charge, release. Harder shots fly higher.<br><b>Bender</b>: hold left/right across the goal as you release. It swings wide and curls back in.<br><b>Lob</b>: a chip that drops under the bar, for when the keeper has come out.<br><b>One-timer</b>: press SHOOT while a pass is on its way to you.</p>
     </div>
     <div class="card">
-      <h4>Tackles</h4>
-      <p><b>Bump</b>: TACKLE. A short shoulder charge, and it's legal on anyone, ball or not.<br><b>Dive</b>: TACKLE while sprinting. Long reach, but you're on the floor if you miss.<br>Diving into a carrier from behind, or hitting them at full speed, <b>WRECKS</b> them.<br>Carrying the ball? TACKLE becomes a <b>Spin</b>. Time it and the tackler falls on their face. Face a bump square on and you <b>brace</b> it off.</p>
+      <h4>Hits</h4>
+      <p><b>Bump</b>: TACKLE. A shoulder charge, legal on anyone outside a box.<br><b>Dive</b>: TACKLE while sprinting. Long reach, but you're on the floor if you miss.<br>Dive into a carrier from behind, or hit them at full speed, and they're <b>WRECKED</b>: off their feet and over. A hit gives you a burst of speed and breath, so keep going.<br>Carrying? TACKLE is a <b>Spin</b>. Face a bump square on and you <b>brace</b> it off.</p>
     </div>
     <div class="card">
-      <h4>The stand</h4>
-      <p>Big hits, steals, blocks and saves get the crowd going. Fill your <b>STOMP</b> meter and the bleachers start stomping. Your next shot is a <b>Stomp Shot</b>: it goes straight through a keeper or a blocker.<br>Carrying the ball wears you out, so pass. Keepers hold what they catch and throw it to whoever is open.</p>
+      <h4>Orders</h4>
+      <p><b>ORDER</b> tells your CPU teammates what to do. First press: <b>STAY BACK</b>, your nearest teammate lives in the box. Press again: <b>PUSH UP</b>, everyone attacks and somebody runs back when you lose it. Left alone, they rotate on their own.</p>
+    </div>
+    <div class="card">
+      <h4>The building</h4>
+      <p>Big hits, steals, blocks and saves fill your <b>STOMP</b> meter. Fill it and the stands start stomping: your next shot is a <b>Stomp Shot</b> that goes straight through a keeper or a blocker.<br>Carrying the ball wears you out, so pass.</p>
     </div>
   </div>
   <table class="keys">
     <tr><th></th><th>Keyboard A</th><th>Keyboard B</th><th>Gamepad</th></tr>
     <tr><td>Move</td><td>WASD</td><td>Arrows</td><td>Left stick</td></tr>
-    <tr><td>Sprint</td><td>Shift / Space</td><td>Right Ctrl / Num +</td><td>RT / R1 / LB</td></tr>
-    <tr><td>Pass (hold = lob pass)</td><td>J</td><td>Num 1 / ,</td><td>A / ✕</td></tr>
-    <tr><td>Shoot (hold to charge)</td><td>K</td><td>Num 2 / .</td><td>X / □</td></tr>
-    <tr><td>Lob shot</td><td>I</td><td>Num 5 / ;</td><td>Y / △</td></tr>
-    <tr><td>Tackle / Spin</td><td>L</td><td>Num 3 / /</td><td>B / ○</td></tr>
-    
+    <tr><td>Sprint</td><td>Shift / Space</td><td>Right Ctrl / Num +</td><td>RT / RB</td></tr>
+    <tr><td>Pass (hold = lob pass) · in goal: throw</td><td>J</td><td>Num 1 / ,</td><td>A / ✕</td></tr>
+    <tr><td>Shoot (hold to charge) · in goal: catch</td><td>K</td><td>Num 2 / .</td><td>X / □</td></tr>
+    <tr><td>Lob shot · in goal: leap / punt</td><td>I</td><td>Num 5 / ;</td><td>Y / △</td></tr>
+    <tr><td>Tackle / Spin · in goal: dive</td><td>L</td><td>Num 3 / /</td><td>B / ○</td></tr>
+    <tr><td>Order: stay back / push up</td><td>U / H</td><td>Num 6 / M</td><td>LB / LT</td></tr>
   </table>
   <div class="mbtns h"><button id="btnHowBack" class="big">GOT IT</button></div>
 </div>
@@ -103,6 +115,7 @@
   <div class="setlist">
     <label><input type="checkbox" id="setRetro" checked> Low-res console filter</label>
     <label><input type="checkbox" id="setShake" checked> Screen shake</label>
+    <label><input type="checkbox" id="setKeepcam" checked> Camera behind you when you're in goal (one player)</label>
     <label><input type="checkbox" id="setVoice" checked> Announcer</label>
     <label>Volume <input type="range" id="setVol" min="0" max="1" step="0.05" value="0.8"></label>
     <label>Character models <select id="setModels"><option value="auto" selected>Tripo (if loaded)</option><option value="proc">Built-in low-poly</option></select></label>

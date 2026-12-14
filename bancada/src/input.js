@@ -1,16 +1,16 @@
 // Device-agnostic input. Each device produces the same button set; edges are computed per frame.
-const BTN = ['sprint', 'pass', 'shoot', 'lob', 'tackle', 'start', 'back', 'left', 'right', 'up', 'down'];
+const BTN = ['sprint', 'pass', 'shoot', 'lob', 'tackle', 'cmd', 'start', 'back', 'left', 'right', 'up', 'down'];
 
 const KB_A = {
   KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
-  ShiftLeft: 'sprint', KeyJ: 'pass', KeyK: 'shoot', KeyI: 'lob', KeyL: 'tackle', Space: 'sprint',
+  ShiftLeft: 'sprint', KeyJ: 'pass', KeyK: 'shoot', KeyI: 'lob', KeyL: 'tackle', Space: 'sprint', KeyU: 'cmd', KeyH: 'cmd',
   Enter: 'start', Escape: 'back', KeyP: 'start',
 };
 const KB_B = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
   ControlRight: 'sprint', NumpadAdd: 'sprint', ShiftRight: 'sprint',
   Numpad1: 'pass', Comma: 'pass', Numpad2: 'shoot', Period: 'shoot', Numpad5: 'lob', Semicolon: 'lob',
-  Numpad3: 'tackle', Slash: 'tackle', Numpad0: 'sprint', Quote: 'sprint', NumpadEnter: 'start',
+  Numpad3: 'tackle', Slash: 'tackle', Numpad0: 'sprint', Quote: 'sprint', NumpadEnter: 'start', Numpad6: 'cmd', KeyM: 'cmd',
 };
 
 function blank() { const o = { mx: 0, mz: 0 }; for (const b of BTN) o[b] = false; return o; }
@@ -63,7 +63,7 @@ export class Input {
       const c = d.cur;
       c.mx = ax; c.mz = ay;
       c.pass = b(0); c.tackle = b(1); c.shoot = b(2); c.lob = b(3);
-      c.sprint = b(7) || b(5) || b(4) || b(10);
+      c.sprint = b(7) || b(5) || b(10); c.cmd = b(4) || b(6);
       c.start = b(9); c.back = b(8);
       c.left = ax < -0.6; c.right = ax > 0.6; c.up = ay < -0.6; c.down = ay > 0.6;
     }

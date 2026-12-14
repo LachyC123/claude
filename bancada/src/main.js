@@ -8,14 +8,14 @@ import { UI } from './ui.js';
 import { Match } from './match.js';
 import { ProcModel } from './model.js';
 import { loadAthlete, loadBallModel, TripoModel } from './tripo.js';
-import { TEAM_NAMES } from './consts.js';
+import { TEAM_NAMES, TEAM_SIZE } from './consts.js';
 
 const $ = (id) => document.getElementById(id);
-const CPU_NAMES = ['RUI', 'TÂNIA', 'ZÉ', 'FILIPA', 'NUNO', 'SARA', 'BETO', 'INÊS', 'JOCA', 'MARTA', 'TIAGO', 'LENA'];
+const CPU_NAMES = ['RUI', 'TÂNIA', 'ZÉ', 'FILIPA', 'NUNO', 'SARA', 'BETO', 'INÊS', 'JOCA', 'MARTA', 'TIAGO', 'LENA', 'DUDA', 'KIKO', 'BIA', 'VASCO'];
 
 class App {
   constructor() {
-    this.settings = Object.assign({ retro: true, shake: true, voice: true, vol: 0.8, models: 'auto' }, JSON.parse(localStorage.getItem('bancada.settings') || '{}'));
+    this.settings = Object.assign({ retro: true, shake: true, voice: true, vol: 0.8, models: 'auto', keepcam: true }, JSON.parse(localStorage.getItem('bancada.settings') || '{}'));
     this.r = new Renderer($('view'));
     this.r.setRetro(this.settings.retro);
     this.arena = new Arena(this.r.scene);
@@ -39,13 +39,13 @@ class App {
     });
     this.startDemo();
     this.updateFocus();
-    $('loading').classList.add('hidden');
+    setTimeout(() => $('loading').classList.add('hidden'), 900);
     requestAnimationFrame((t) => this.loop(t));
   }
 
-  makeModel(team, slot, keeper = false) {
-    if (this.athlete && this.settings.models === 'auto') return new TripoModel(this.athlete, team, slot, keeper);
-    return new ProcModel(team, slot, keeper);
+  makeModel(team, slot) {
+    if (this.athlete && this.settings.models === 'auto') return new TripoModel(this.athlete, team, slot);
+    return new ProcModel(team, slot);
   }
 
   // ---------- screens ----------
@@ -72,18 +72,18 @@ class App {
     click('btnAgain', () => this.startMatch());
     click('btnFinalMenu', () => this.toMenu());
     $('pausebtn').addEventListener('click', () => this.setPause(true));
-    for (const id of ['setRetro', 'setShake', 'setVoice', 'setVol', 'setModels']) $(id).addEventListener('input', () => this.saveSettings());
+    for (const id of ['setRetro', 'setShake', 'setKeepcam', 'setVoice', 'setVol', 'setModels']) $(id).addEventListener('input', () => this.saveSettings());
     addEventListener('pointerdown', () => this.audio.init(), { once: false });
     addEventListener('keydown', () => this.audio.init());
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.match && !this.demo && this.match.state !== 'end') this.setPause(true); });
   }
   applySettingsUI() {
     const s = this.settings;
-    $('setRetro').checked = s.retro; $('setShake').checked = s.shake; $('setVoice').checked = s.voice; $('setVol').value = s.vol; $('setModels').value = s.models;
+    $('setRetro').checked = s.retro; $('setShake').checked = s.shake; $('setKeepcam').checked = s.keepcam; $('setVoice').checked = s.voice; $('setVol').value = s.vol; $('setModels').value = s.models;
   }
   saveSettings() {
     const s = this.settings;
-    s.retro = $('setRetro').checked; s.shake = $('setShake').checked; s.voice = $('setVoice').checked; s.vol = +$('setVol').value;
+    s.retro = $('setRetro').checked; s.shake = $('setShake').checked; s.keepcam = $('setKeepcam').checked; s.voice = $('setVoice').checked; s.vol = +$('setVol').value;
     const prevModels = s.models; s.models = $('setModels').value;
     localStorage.setItem('bancada.settings', JSON.stringify(s));
     this.r.setRetro(s.retro); this.audio.setVolume(s.vol); this.audio.voiceOn = s.voice;
@@ -104,7 +104,7 @@ class App {
         const i = this.joined.indexOf(j);
         list.insertAdjacentHTML('beforeend', `<div class="slot human"><span>P${i + 1}</span><span class="dev">${this.input.get(j.dev).label} · ◀ ▶ to switch</span></div>`);
       });
-      for (let k = hum.length; k < 2; k++) list.insertAdjacentHTML('beforeend', `<div class="slot cpu"><span>CPU</span><span class="dev">${['Casual', 'Regular', 'Ringer'][$('optDiff').value]}</span></div>`);
+      for (let k = hum.length; k < TEAM_SIZE; k++) list.insertAdjacentHTML('beforeend', `<div class="slot cpu"><span>CPU</span><span class="dev">${['Casual', 'Regular', 'Ringer'][$('optDiff').value]}</span></div>`);
     }
     $('lobbyHint').textContent = this.joined.length ? 'Start: Enter / Start button' : 'Nobody has joined. Press J (keyboard) or A (gamepad), or just START to play on Keyboard A.';
   }
@@ -113,10 +113,10 @@ class App {
       const j = this.joined.find((x) => x.dev === d.id);
       if (!j && d.anyAction() && d.id !== 'touch') {
         const c = [0, 1].map((t) => this.joined.filter((x) => x.team === t).length);
-        if (c[0] < 2 || c[1] < 2) { this.joined.push({ dev: d.id, team: c[0] <= c[1] ? 0 : 1 }); this.audio.play('join'); this.renderLobby(); }
+        if (c[0] < TEAM_SIZE || c[1] < TEAM_SIZE) { this.joined.push({ dev: d.id, team: c[0] <= c[1] ? 0 : 1 }); this.audio.play('join'); this.renderLobby(); }
       } else if (j) {
-        if (d.pressed('left') && j.team === 1 && this.joined.filter((x) => x.team === 0).length < 2) { j.team = 0; this.audio.play('blip'); this.renderLobby(); }
-        if (d.pressed('right') && j.team === 0 && this.joined.filter((x) => x.team === 1).length < 2) { j.team = 1; this.audio.play('blip'); this.renderLobby(); }
+        if (d.pressed('left') && j.team === 1 && this.joined.filter((x) => x.team === 0).length < TEAM_SIZE) { j.team = 0; this.audio.play('blip'); this.renderLobby(); }
+        if (d.pressed('right') && j.team === 0 && this.joined.filter((x) => x.team === 1).length < TEAM_SIZE) { j.team = 1; this.audio.play('blip'); this.renderLobby(); }
         if (d.pressed('back')) { this.joined.splice(this.joined.indexOf(j), 1); this.renderLobby(); }
       }
       if (d.pressed('start')) { this.startMatch(); return; }
@@ -133,7 +133,7 @@ class App {
     for (let t = 0; t < 2; t++) {
       const hum = joined.filter((j) => j.team === t);
       for (const j of hum) out.push({ team: t, ctrl: j.dev, name: 'P' + (joined.indexOf(j) + 1) });
-      for (let k = hum.length; k < 2; k++) out.push({ team: t, ctrl: 'cpu', name: names.pop() });
+      for (let k = hum.length; k < TEAM_SIZE; k++) out.push({ team: t, ctrl: 'cpu', name: names.pop() });
     }
     return out;
   }
@@ -142,9 +142,9 @@ class App {
     if (this.match) this.match.dispose();
     this.ui.reset();
     const names = [...CPU_NAMES].sort(() => Math.random() - 0.5);
-    const roster = [0, 0, 1, 1].map((t) => ({ team: t, ctrl: 'cpu', name: names.pop() }));
+    const roster = [0, 0, 0, 1, 1, 1].map((t) => ({ team: t, ctrl: 'cpu', name: names.pop() }));
     this.demo = true;
-    this.match = new Match(this, roster, { diff: 1, length: 9999, cap: 0 });
+    this.match = new Match(this, roster, { diff: 1, length: 9999, cap: 0, demo: true });
     this.match.shakeOn = false;
     this.audio.voiceOn = false; this.audio.demo(true);
     $('hud').classList.add('hidden');
@@ -174,17 +174,17 @@ class App {
   showFinal(m) {
     if (this.match !== m) return;
     const [a, b] = [m.teams[0].score, m.teams[1].score];
-    $('finalWho').innerHTML = m.winner < 0 ? '<span>ALL</span><span>SQUARE</span>' : `<span>${m.winner === 0 ? 'BIBS' : 'SHIRTS'}</span><span>WIN</span>`;
+    $('finalWho').innerHTML = m.winner < 0 ? '<span>ALL</span><span>SQUARE</span>' : `<span>${TEAM_NAMES[m.winner]}</span><span>WIN</span>`;
     $('finalWho').querySelector('span:last-child').style.color = m.winner === 1 ? 'var(--night)' : 'var(--day)';
     $('finalScore').innerHTML = `<span style="color:var(--day)">${a}</span> – <span style="color:var(--night)">${b}</span>`;
-    const rows = [...m.players].sort((x, y) => (y.stats.points * 3 + y.stats.stamps * 2 + y.stats.steals) - (x.stats.points * 3 + x.stats.stamps * 2 + x.stats.steals));
+    const val = (p) => p.stats.points * 3 + p.stats.stamps * 2 + p.stats.steals + p.stats.saves * 1.5 + p.stats.hits * 0.5;
+    const rows = [...m.players].sort((x, y) => val(y) - val(x));
     const mvp = rows[0];
-    let h = '<div class="h">PLAYER</div><div class="h">GOALS · WRECKS · STEALS</div><div class="h">BLOCKS · JUKES · PASSES</div>';
+    let h = '<div class="h">PLAYER</div><div class="h">GOALS · WRECKS · STEALS</div><div class="h">SAVES · BLOCKS · JUKES</div>';
     for (const p of rows) {
       const col = p.team ? 'var(--night)' : 'var(--day)';
-      h += `<div style="color:${col}">${p.name}${p === mvp ? ' ★ PLAYER OF THE NIGHT' : ''}</div><div>${p.stats.points} · ${p.stats.stamps} · ${p.stats.steals}</div><div>${p.stats.blocks} · ${p.stats.jukes} · ${p.stats.passes}</div>`;
+      h += `<div style="color:${col}">${p.name}${p === mvp ? ' ★ PLAYER OF THE GAME' : ''}</div><div>${p.stats.points} · ${p.stats.stamps} · ${p.stats.steals}</div><div>${p.stats.saves} · ${p.stats.blocks} · ${p.stats.jukes}</div>`;
     }
-    for (const k of m.keepers) h += `<div style="color:${k.team ? 'var(--night)' : 'var(--day)'};opacity:.75">${k.team ? 'SHIRTS' : 'BIBS'} KEEPER</div><div>${k.stats.saves} saves</div><div></div>`;
     $('finalStats').innerHTML = h;
     this.show('final');
   }
@@ -214,7 +214,10 @@ class App {
       if (this.demo) {
         // keep the attract-mode match going forever and frame it a bit wider
         if (this.match.state === 'end') this.startDemo();
-        const cam = this.r.camera; cam.position.y += 3; cam.position.z += 4; cam.lookAt(this.match.cam.look);
+        // slow orbit high over the court so the building shows
+        const cam = this.r.camera, a = t / 1000 * 0.06, b = this.match.ball.pos;
+        cam.position.set(Math.sin(a) * 30, 15 + Math.sin(a * 0.7) * 3, Math.cos(a) * 26);
+        cam.lookAt(b.x * 0.4, 2.5, b.z * 0.3);
       }
     }
     this.arena.update(this.paused ? 0 : dt, this.match && !this.demo ? this.match : null);

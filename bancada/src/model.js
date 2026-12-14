@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TEAM_COLORS, TEAM_DARK, KEEPER_COLORS, lerp } from './consts.js';
+import { TEAM_COLORS, TEAM_DARK, lerp } from './consts.js';
 
 // Low-poly player built from primitives, animated procedurally.
 // Every pose is a function of the player's state so it never fights the gameplay.
@@ -12,20 +12,23 @@ function limb(len, r0, r1, mat, sides = 5) {
 }
 
 export class ProcModel {
-  constructor(team, variant = 0, keeper = false) {
-    const tc = keeper ? KEEPER_COLORS[team] : TEAM_COLORS[team];
+  constructor(team, variant = 0) {
+    const tc = TEAM_COLORS[team];
     const L = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
     const vest = new THREE.MeshStandardMaterial({ color: tc, roughness: 0.35, metalness: 0.55, flatShading: true });
     const shirt = L(team === 0 ? 0x3a3128 : 0x26323b);
     const skin = L(SKINS[(variant * 3 + team) % SKINS.length]);
     const shorts = L(TEAM_DARK[team]);
     const shoe = L(0xe9edf0);
-    const pad = L(keeper ? 0xf2f2ee : 0x2a2e33);
+    const pad = L(0xf2f2ee);
     const hair = L(HAIR[(variant * 2 + team * 3) % HAIR.length]);
     this.vestMat = vest;
 
     const root = this.root = new THREE.Group(); root.scale.setScalar(1.22);
-    const body = this.body = new THREE.Group(); root.add(body);            // pitch/roll for dives & falls
+    // tum: pivot at the hips for airborne tumbles; body: pitch/roll for dives & falls
+    this.tum = new THREE.Group(); this.tum.position.y = 0.95; root.add(this.tum);
+    const off = new THREE.Group(); off.position.y = -0.95; this.tum.add(off);
+    const body = this.body = new THREE.Group(); off.add(body);
     const hips = this.hips = new THREE.Group(); hips.position.y = 0.92; body.add(hips);
     const torso = this.torso = new THREE.Group(); hips.add(torso);
     const tg = new THREE.CylinderGeometry(0.4, 0.3, 0.72, 6); tg.translate(0, 0.36, 0);
@@ -47,7 +50,7 @@ export class ProcModel {
       const up = limb(0.36, 0.11, 0.09, s > 0 ? shirt : shirt); sh.add(up);
       const el = new THREE.Group(); el.position.y = -0.36; sh.add(el);
       el.add(limb(0.34, 0.085, 0.07, skin));
-      const hs = keeper ? 0.24 : 0.15; const hand = new THREE.Mesh(new THREE.BoxGeometry(hs, hs, hs * 0.7), pad); hand.position.y = -0.38; el.add(hand);
+      const hs = 0.17; const hand = new THREE.Mesh(new THREE.BoxGeometry(hs, hs, hs * 0.7), pad); hand.position.y = -0.38; el.add(hand);
       const cap = new THREE.Mesh(new THREE.IcosahedronGeometry(0.14, 0), vest); sh.add(cap);
       return { sh, el, hand };
     };
@@ -62,7 +65,8 @@ export class ProcModel {
       return { hp, kn };
     };
     this.legL = mkLeg(-1); this.legR = mkLeg(1);
-    this.root.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+    this.mats = new Set();
+    this.root.traverse((o) => { if (o.isMesh) { o.castShadow = false; this.mats.add(o.material); } });
     this.t = 0;
   }
 
@@ -83,6 +87,9 @@ export class ProcModel {
     }
     if (a.keeper && sp < 0.5 && a.state === 'normal' && !a.carry && a.throwT <= 0) { // keeper's ready stance
       aL = { x: -0.7, z: 0.75, e: -0.6 }; aR = { x: -0.7, z: -0.75, e: -0.6 }; lKn += 0.35; rKn += 0.35; lUp += 0.25; rUp += 0.25; lean = 0.3; bob -= 0.1;
+    }
+    if (a.keeper && (a.catchT > 0 || a.y > 0.1) && a.state === 'normal' && !a.carry) { // hands up for the catch
+      aL = { x: -2.7, z: 0.45, e: -0.3 }; aR = { x: -2.7, z: -0.45, e: -0.3 }; lean = -0.1; lKn = rKn = 0.3;
     }
     if (a.carry) { // ball held at the chest
       aL = { x: -1.05, z: -0.25, e: -1.3 }; aR = { x: -1.05, z: 0.25, e: -1.3 };
@@ -129,6 +136,12 @@ export class ProcModel {
     legR.hp.rotation.x = -rUp; legR.kn.rotation.x = rKn;
     body.rotation.set(bodyRX, rootY, bodyRZ); body.position.y = bodyY;
     body.position.z = -Math.sin(bodyRX) * 0.85; // keep a lying body centred on the player
+    this.tum.position.y = 0.95 + (a.y || 0) / 1.22;
+    this.tum.rotation.x = a.tumble || 0;
   }
-  setGlow(k) { this.vestMat.emissive.setRGB(k, k, k * 0.9); }
+  setTint(glow, flash) {
+    if (glow === this._g && flash === this._f) return; this._g = glow; this._f = flash;
+    for (const m of this.mats) if (m.emissive) m.emissive.setRGB(flash, flash, flash);
+    this.vestMat.emissive.setRGB(glow + flash, glow + flash, glow * 0.9 + flash);
+  }
 }
