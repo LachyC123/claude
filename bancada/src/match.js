@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   HALF_L, HALF_W, GOAL, CREASE_R, GRAV, PLAYER_R, RUN, CATCH_MAX_SPEED,
-  TEAM_COLORS, TEAM_NAMES, clamp, lerp, rand, gauss, goalX, ownGoalX,
+  TEAM_COLORS, TEAM_NAMES, clamp, lerp, rand, gauss, goalX, ownGoalX, angDiff,
 } from './consts.js';
 import { Player } from './player.js';
 import { Ball } from './ball.js';
@@ -135,7 +135,8 @@ export class Match {
     const ball = this.ball;
     this.now = (this.now || 0) + dt; // monotonic sim time (the clock stops in overtime)
     for (const p of this.players) {
-      const inp = live ? (p.human ? this.humanIntent(p) : this.ai.think(p, dt)) : this.idleIntent;
+      let inp = live ? (p.human ? this.humanIntent(p) : this.ai.think(p, dt)) : this.idleIntent;
+      if (live && !p.human) inp = this.cpuReflex(p, inp);
       p.lastInp = inp;
       if (live && dt > 0) this.actions(p, inp, dt);
       p.update(dt, inp);
@@ -146,6 +147,7 @@ export class Match {
       if (live) this.tackles();
     }
     if (dt > 0) {
+      if (live) this.passAssist(dt);
       const evs = ball.update(dt, this);
       for (const e of evs) this.ballEvent(e);
       if (live && !ball.holder && !ball.frozen && !ball.inNet) { this.keeperCatches(); if (!ball.holder) this.catches(); }
@@ -192,6 +194,8 @@ export class Match {
   // ----- actions -----
   actions(p, inp, dt) {
     if (inp.cmdDown && p.human) this.giveOrder(p);
+    // in the air: TACKLE turns a jump into a flying tackle
+    if (p.state === 'jump' && !p.hasBall) { if (inp.tackleDown && p.tackleCD <= 0 && p.stamina >= 10) this.flyingTackle(p, inp); return; }
     if (!p.canAct) return;
     if (p.hasBall) {
       if (p.charging === 'drive') {
@@ -225,6 +229,7 @@ export class Match {
       return;
     }
     if (inp.tackleDown && p.state === 'normal' && p.tackleCD <= 0) this.tackle(p, inp);
+    else if ((inp.lobDown || p.layoutQ > this.now) && p.state === 'normal' && p.leapCD <= 0 && !p.inBox) this.leap(p, inp, !inp.lobDown);
     if (inp.shootDown) p.expressArmed = 0.6;
     if (inp.passDown) { p.callT = 1.2; if (p.human) this.audio.say('call'); }
   }
@@ -404,7 +409,7 @@ export class Match {
     const d = p.dir;
     if (inp.sprint && p.stamina >= 18 && sp > RUN * 0.85) {
       p.setState('dive', 0.4); p.stamina -= 24; p.tackleCD = 1.8;
-      const v = Math.max(sp, RUN) + 3.6; p.vel.set(d.x * v, 0, d.z * v);
+      const v = Math.max(sp, RUN) + 3.6; p.vel.set(d.x * v, 0, d.z * v); p.vy = 2.2; p.y = 0.02;
       this.audio.play('whiff'); this.audio.play('squeak', 1.2); this.fx.dust(p.pos, 6, 0xc8a878, 3);
       if (p.human) this.punch(0.15);
     } else if (p.stamina >= 7) {
@@ -413,6 +418,111 @@ export class Match {
       this.audio.play('whiff');
     }
     p.hitList.clear(); p.stats.tackles++;
+  }
+
+  // where the loose ball passes closest to p in the next H seconds (p standing still)
+  approach(p, H) {
+    const b = this.ball, dt = 1 / 60;
+    let x = b.pos.x, y = b.pos.y, z = b.pos.z, vx = b.vel.x, vy = b.vel.y, vz = b.vel.z;
+    let best = null;
+    for (let t = dt; t <= H; t += dt) {
+      vy -= GRAV * dt; vx += b.curve.x * dt; vz += b.curve.z * dt;
+      x += vx * dt; y += vy * dt; z += vz * dt;
+      if (y < 0.2) { y = 0.2; vy = Math.abs(vy) * 0.55; }
+      const d = Math.hypot(x - p.pos.x, z - p.pos.z);
+      if (!best || d < best.d) best = { d, t, x, y, z };
+    }
+    return best;
+  }
+
+  // LOB without the ball. A ball about to go past just out of reach: lay out for it.
+  // Otherwise: straight up, arms high, for passes over your head and shots you can get in front of.
+  // Pressed early, the dive waits (briefly) for the ball to get close.
+  leap(p, inp, queued = false) {
+    if (p.stamina < 8) return;
+    const b = this.ball;
+    const pr = !b.holder && !b.frozen && !b.inNet && b.kind && b.speed() > 4 ? this.approach(p, 1.0) : null;
+    if (pr && pr.d > 0.8 && pr.d < 3.6 && pr.t > 0.06 && pr.y < 2.7) {
+      if (pr.t > 0.46) { if (!queued) p.layoutQ = this.now + 0.5; return; }
+      p.layoutQ = 0;
+      const tx = pr.x - p.pos.x, tz = pr.z - p.pos.z, L = Math.hypot(tx, tz) || 1;
+      let dx = tx / L, dz = tz / L;
+      const sm = Math.hypot(inp.mx, inp.mz);
+      if (sm > 0.5 && (inp.mx * dx + inp.mz * dz) / sm < -0.2) { dx = inp.mx / sm; dz = inp.mz / sm; } // stick clearly the other way: go where it says
+      // stay in the air until the ball gets there, and arrive with the hands on it
+      const t = clamp(pr.t, 0.2, 0.46);
+      const v = clamp((L - 0.55) / t, 4.5, 10.5);
+      p.facing = Math.atan2(dx, dz);
+      p.setState('layout', 1.0); p.vel.set(dx * v, 0, dz * v);
+      p.vy = clamp(Math.max(GRAV * t * 0.55, 3.6 + (pr.y - 1.1) * 2.4), 3.6, 6.8); p.y = 0.02;
+      p.stamina -= 14; p.leapCD = 0.9; p.hitList.clear();
+      this.audio.play('whiff'); this.audio.play('squeak', 1.2); this.fx.dust(p.pos, 6, 0xc8a878, 3);
+      if (p.human) this.punch(0.12);
+      return;
+    }
+    if (queued) return; // the ball went elsewhere: stay on your feet
+    p.layoutQ = 0;
+    p.setState('jump', 1.2); p.vy = 6.8; p.y = 0.02; p.stamina -= 8; p.leapCD = 0.55;
+    p.vel.multiplyScalar(0.9);
+    this.audio.play('squeak', 1); this.audio.play('whiff', 0.6); this.fx.dust(p.pos, 4, 0xc8a878, 1.5);
+  }
+
+  // TACKLE in the air: launch at whoever is in front. Lands like a truck, or misses and eats floor.
+  flyingTackle(p, inp) {
+    const sm = Math.hypot(inp.mx, inp.mz);
+    if (sm > 0.2) p.facing = Math.atan2(inp.mx, inp.mz);
+    let best = null, bs = 1e9;
+    for (const v of this.opponents(p)) {
+      if (!v.tackleable || v.state === 'frozen') continue;
+      const dx = v.pos.x - p.pos.x, dz = v.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1;
+      if (d > 5.5 || (dx * p.dir.x + dz * p.dir.z) / d < 0.55) continue;
+      const sc = d - (this.ball.holder === v ? 1.5 : 0);
+      if (sc < bs) { bs = sc; best = v; }
+    }
+    if (best) p.facing = Math.atan2(best.pos.x + best.vel.x * 0.15 - p.pos.x, best.pos.z + best.vel.z * 0.15 - p.pos.z);
+    const d = p.dir, sp = Math.max(Math.hypot(p.vel.x, p.vel.z), RUN) + 4.2;
+    p.setState('dive', 1.2); p.flying = true; p.flyHit = false;
+    p.vel.set(d.x * sp, 0, d.z * sp); p.vy = Math.max(0, p.vy) * 0.3 + 2.4;
+    p.stamina -= 18; p.tackleCD = 1.6; p.hitList.clear(); p.stats.tackles++;
+    this.audio.play('whiff', 1.3); this.audio.play('squeak', 1.3); this.fx.streaks(V(p.pos.x, 1 + p.y, p.pos.z), d, 6);
+    if (p.human) this.punch(0.2);
+  }
+
+  // passes bend toward the man they were thrown to, and arrive at a catchable height
+  passAssist(dt) {
+    const b = this.ball, q = b.intended;
+    if (!q || b.holder || b.kind !== 'pass' || q.grounded || q.team !== b.throwTeam) return;
+    const dx = q.pos.x - b.pos.x, dz = q.pos.z - b.pos.z, d = Math.hypot(dx, dz);
+    const h = Math.hypot(b.vel.x, b.vel.z);
+    if (d < 0.4 || d > 28 || h < 3) return;
+    if ((dx * b.vel.x + dz * b.vel.z) / (d * h) < 0.45) return; // they're behind it now
+    const cur = Math.atan2(b.vel.x, b.vel.z), want = Math.atan2(dx, dz);
+    const rate = d < 6 ? 2.8 : 1.5;
+    const a = cur + clamp(angDiff(cur, want), -rate * dt, rate * dt);
+    b.vel.x = Math.sin(a) * h; b.vel.z = Math.cos(a) * h;
+    const t = d / h;
+    if (t < 1.3) {
+      const yAt = b.pos.y + b.vel.y * t - 0.5 * GRAV * t * t;
+      b.vel.y += clamp((1.3 + q.y - yAt) / Math.max(t, 0.15), -8, 8) * Math.min(1, 2.5 * dt);
+    }
+  }
+
+  // CPU players jump for balls over their heads and lay out for ones going past
+  cpuReflex(p, inp) {
+    if (p.state !== 'normal' || p.hasBall || p.inBox || p.leapCD > 0 || p.stamina < 20) return inp;
+    const b = this.ball;
+    if (b.holder || b.frozen || b.inNet || !b.kind || b.speed() < 6) return inp;
+    const mine = b.throwTeam === p.team;
+    if (mine && (b.shot || b.intended !== p)) return inp;
+    if ((p.reflexAt || 0) > this.now) return inp;
+    p.reflexAt = this.now + 0.12;
+    const pr = this.approach(p, 0.55);
+    if (!pr || pr.t < 0.06) return inp;
+    const D = this.ai.d;
+    const overHead = pr.d < 1.0 && pr.y > 2.25 && pr.y < 3.2 && pr.t < 0.32;
+    const wide = pr.d > (mine ? 1.8 : 1.05) && pr.d < 3.0 && pr.y < 2.5 && pr.t < 0.42 && pr.t > 0.14;
+    if ((overHead || wide) && Math.random() < (mine ? 0.9 : D.dive + 0.25)) return Object.assign({}, inp, { lobDown: true, tackleDown: false });
+    return inp;
   }
 
   // ----- keeping goal: whoever is in their own box -----
@@ -435,6 +545,7 @@ export class Match {
     }
     p.facing = Math.atan2(dir.x, dir.z); p.setState('dive', 0.42); p.vel.set(dir.x * v, 0, dir.z * v);
     p.kdive = { dir, high: b.pos.y > 1.4 }; p.tackleCD = 0.9;
+    p.vy = p.kdive.high ? 4.8 : 2.4; p.y = 0.02; // off the floor, flying across the goal
     this.audio.play('whiff'); this.audio.play('squeak', 1.1);
     this.punch(0.1);
   }
@@ -484,7 +595,7 @@ export class Match {
             const need = Math.abs(dz) - 0.55;
             const v = clamp(need / Math.max(0.14, tl) + 0.5, 4, 5.4) * K.speed;
             k.facing = Math.atan2(dir.x, dir.z); k.setState('dive', 0.42); k.vel.set(dir.x * v, 0, dir.z * v);
-            k.kdive = { dir, high: r.y > 1.5 }; m.dove = true;
+            k.kdive = { dir, high: r.y > 1.5 }; m.dove = true; k.vy = k.kdive.high ? 4.6 : 2.2; k.y = 0.02;
             this.audio.play('whiff'); this.audio.play('squeak', 0.9);
           }
         }
@@ -568,7 +679,7 @@ export class Match {
       if (k.state === 'dive' || k.state === 'slide') {
         const dir = k.kdive ? k.kdive.dir : k.dir; const len = k.state === 'dive' ? 0.8 : 0.85;
         const t = clamp(dx * dir.x + dz * dir.z, k.state === 'dive' ? -0.55 : 0, len); const ex = dx - dir.x * t, ez = dz - dir.z * t;
-        const ymax = k.state === 'slide' ? 0.85 : (k.kdive && k.kdive.high ? 2.05 : 1.6);
+        const ymax = (k.state === 'slide' ? 0.85 : (k.kdive && k.kdive.high ? 2.05 : 1.6)) + k.y;
         hit = Math.hypot(ex, ez) < (k.state === 'dive' ? 0.46 : 0.42) && b.pos.y < ymax;
         cap = k.state === 'dive' ? (k.human ? 15 : this.K.catchMax - 4) : 10;
       } else if (k.human) {
@@ -670,7 +781,7 @@ export class Match {
       const hx = t.pos.x + d.x * 0.7, hz = t.pos.z + d.z * 0.7;
       const reach = t.state === 'dive' ? 1.15 : 0.95;
       for (const v of this.opponents(t)) {
-        if (!v.tackleable || t.hitList.has(v) || v.state === 'frozen' || v.airborne) continue;
+        if (!v.tackleable || t.hitList.has(v) || v.state === 'frozen' || (v.airborne && !t.flying)) continue;
         if (Math.hypot(v.pos.x - hx, v.pos.z - hz) > reach) continue;
         t.hitList.add(v);
         this.resolveHit(t, v);
@@ -683,6 +794,7 @@ export class Match {
     const d = t.dir;
     let s = Math.max(0, t.vel.x * d.x + t.vel.z * d.z);
     if (t.state === 'dive') s += 3;
+    if (t.flying) s += 5;
     if (t.stamina < 15) s *= 0.75;
     if (t.surgeT > 0) s += 2;
     return s;
@@ -729,8 +841,10 @@ export class Match {
       this.ui.ticker(`${v.name} braces`, v.team); v.stats.jukes++;
       return;
     }
-    const stamp = (behind && t.state === 'dive') || s > 19;
+    const skyHit = t.flying && v.airborne;
+    const stamp = (behind && t.state === 'dive') || s > 19 || (t.flying && s > 13) || skyHit;
     const hadBall = ball.holder === v;
+    if (t.flying) t.flyHit = true;
     // the hit: victims go up and over. The harder the hit, the higher and further
     const kb = 4 + s * 0.55;
     const lift = stamp ? 6.8 + s * 0.08 : hadBall ? 4.2 : 3.2;
@@ -762,7 +876,8 @@ export class Match {
       this.hitstop = 0.22; this.slowmo(0.55, 0.32); this.shakeIt(1.0); this.app.r.flash = 0.35; this.punch(1);
       this.kickCam(d, 0.9);
       this.app.r.kick(1, 1, sc, t.team);
-      this.ui.callout('WRECKED', `${t.name} on ${v.name}${chainTxt}`, this.hex(t.team), false, true); this.audio.say('stamp', true);
+      const sub = skyHit ? `${t.name} took ${v.name} out of the sky` : t.flying ? `flying hit by ${t.name}` : `${t.name} on ${v.name}`;
+      this.ui.callout(skyHit ? 'SKY HIGH' : 'WRECKED', sub + chainTxt, this.hex(t.team), false, true); this.audio.say('stamp', true);
       this.hitFX(v.pos, d, 1.6, true); this.fx.ring(v.pos, TEAM_COLORS[t.team], 7, 0.45, 0.1); this.arena.ooh(2.5); this.arena.flashBoards(t.team);
       this.rumble(t, 1, 0.8, 260); this.rumble(v, 1, 1, 380);
     } else if (hadBall) {
@@ -811,25 +926,58 @@ export class Match {
 
   catches() {
     const ball = this.ball; const sp = ball.speed();
-    if (ball.pos.y > 2.45) return;
+    if (ball.pos.y > 4.4) return;
     const boxEnd = this.inCrease(ball.pos.x, ball.pos.z, -0.15);
-    let best = null, bd = 1e9;
+    // swept: the ball's path this step, so a fast shot can't skip through a body
+    const A = ball.prev, Bp = ball.pos, hx = Bp.x - A.x, hz = Bp.z - A.z, hl = hx * hx + hz * hz;
+    const vh = Math.hypot(ball.vel.x, ball.vel.z) || 1;
+    let best = null, bs = 1e9;
     for (const p of this.players) {
-      if (['down', 'slide', 'frozen', 'dive', 'celebrate', 'sulk'].includes(p.state)) continue;
+      if (['down', 'frozen', 'celebrate', 'sulk'].includes(p.state)) continue;
       if (p.pickupCD > 0 || ball.noCatch.has(p)) continue;
       // a ball in the box belongs to whoever keeps that goal
       if (boxEnd && !(p.inBox && SIDE(p.team) === boxEnd)) continue;
-      if (ball.kind === 'pass' && ball.throwTeam !== p.team && ball.airT < 0.1) continue;
-      const d = Math.hypot(ball.pos.x - p.pos.x, ball.pos.z - p.pos.z);
-      const reach = (ball.intended === p ? 1.2 : ball.kind === 'pass' && ball.throwTeam !== p.team ? 0.8 : 0.95) + (p.state === 'stumble' ? -0.3 : 0);
-      if (d < reach && d < bd && ball.pos.y < 2.45 + p.y) { best = p; bd = d; }
+      const mine = ball.throwTeam >= 0 && ball.throwTeam === p.team;
+      if (ball.shot && mine) continue; // your own team's shots go through you
+      if (ball.kind === 'pass' && !mine && ball.airT < 0.1) continue;
+      const t = hl > 1e-6 ? clamp(((p.pos.x - A.x) * hx + (p.pos.z - A.z) * hz) / hl, 0, 1) : 1;
+      const cx = A.x + hx * t, cz = A.z + hz * t, cy = A.y + (Bp.y - A.y) * t;
+      const stretched = p.state === 'layout' || p.state === 'dive';
+      let d, reach, top;
+      if (stretched) {
+        // a body laid out along the dive: hands well in front, feet behind
+        const dir = p.dir, ex = cx - p.pos.x, ez = cz - p.pos.z;
+        const u = clamp(ex * dir.x + ez * dir.z, -0.5, 0.95);
+        d = Math.hypot(ex - dir.x * u, ez - dir.z * u);
+        reach = p.state === 'layout' ? 0.62 : 0.45; top = p.y + 1.35;
+      } else {
+        d = Math.hypot(cx - p.pos.x, cz - p.pos.z);
+        if (ball.kind === 'pass' && mine) reach = ball.intended === p ? 1.6 : 1.05; // passes stick to who they were meant for
+        else if (ball.kind === 'pass') reach = 0.8;
+        else if (ball.shot) reach = 0.66;
+        else reach = 0.95;
+        // squared up to it: a bigger target
+        if (!mine && sp > 4 && -(p.dir.x * ball.vel.x + p.dir.z * ball.vel.z) / vh > 0.5) reach += 0.15;
+        if (p.state === 'jump') reach += 0.15;
+        if (p.state === 'stumble') reach -= 0.3;
+        if (p.state === 'slide') reach = Math.min(reach, 0.6);
+        top = (p.state === 'slide' ? 0.75 : p.state === 'jump' ? 2.75 : 2.35) + p.y;
+      }
+      const bottom = p.y > 0.5 && !stretched ? p.y - 0.15 : -1;
+      // the man it was thrown to gets first claim on it
+      const sc = d - (ball.intended === p ? 0.45 : 0);
+      if (d < reach && cy < top && cy > bottom && sc < bs) { best = p; bs = sc; }
     }
     if (!best) return;
     const p = best;
-    if (sp > CATCH_MAX_SPEED || (p.state === 'stumble')) {
-      if (bd > 0.8 || ball.pos.y > 2.1) return;
-      const n = V(ball.pos.x - p.pos.x, 0, ball.pos.z - p.pos.z).normalize();
-      if (ball.registered && ball.throwTeam !== p.team) {
+    const mine = ball.throwTeam >= 0 && ball.throwTeam === p.team;
+    const foe = ball.throwTeam >= 0 && !mine;
+    const flying = p.state === 'layout' || p.y > 0.45;
+    if (sp > CATCH_MAX_SPEED || ['stumble', 'dive', 'slide'].includes(p.state)) {
+      const n = V(ball.pos.x - p.pos.x, 0, ball.pos.z - p.pos.z);
+      if (n.lengthSq() < 0.01) n.set(-ball.vel.x, 0, -ball.vel.z);
+      n.normalize();
+      if (ball.registered && foe) {
         p.knockDown(1.1, V(ball.vel.x, 0, ball.vel.z).normalize(), 7, true, 4, -Math.PI);
         p.flash = 1; ball.vel.multiplyScalar(0.92); ball.noCatch.set(p, 0.5);
         this.hitFX(p.pos, n.clone().negate(), 1.2, true); this.audio.play('hitHeavy'); this.hitstop = 0.12; this.shakeIt(0.6); this.punch(0.5);
@@ -839,21 +987,37 @@ export class Match {
       const vn = ball.vel.dot(n);
       if (vn < 0) ball.vel.addScaledVector(n, -2 * vn);
       ball.vel.multiplyScalar(0.42); ball.vel.y = Math.abs(ball.vel.y) * 0.3 + 3.5; ball.curve.set(0, 0, 0);
-      ball.noCatch.set(p, 0.25); ball.shot = false;
-      if (ball.throwTeam !== p.team && ball.throwTeam >= 0) {
-        p.stats.blocks++; this.ui.callout('BLOCKED', p.name, this.hex(p.team)); this.audio.play('block'); this.audio.say('block'); this.addMeter(p.team, 6);
-        this.hitstop = 0.07; this.shakeIt(0.3); this.punch(0.2); this.fx.sparks(ball.pos.clone(), 12, 0xffffff, 7); this.rumble(p, 0.6, 0.4, 120);
+      ball.noCatch.set(p, 0.25); ball.shot = false; ball.intended = null;
+      if (foe) {
+        ball.kind = 'deflect';
+        const label = p.state === 'layout' ? 'DIVING BLOCK' : p.y > 0.45 ? 'SKY BLOCK' : 'BLOCKED';
+        p.stats.blocks++; this.ui.callout(label, p.name, this.hex(p.team)); this.audio.play('block'); this.audio.say('block'); this.addMeter(p.team, flying ? 6 : 4);
+        this.hitstop = flying ? 0.1 : 0.07; this.shakeIt(0.3); this.punch(flying ? 0.35 : 0.2); this.fx.sparks(ball.pos.clone(), 12, 0xffffff, 7); this.rumble(p, 0.6, 0.4, 120);
+        if (flying) { this.slowmo(0.4, 0.45); this.arena.ooh(1.6); this.app.r.kick(0.4, 0, this.screenOf(ball.pos)); }
       } else this.audio.play('bump');
       return;
     }
-    const intercepted = ball.kind === 'pass' && ball.throwTeam >= 0 && ball.throwTeam !== p.team;
-    const completed = ball.kind === 'pass' && ball.throwTeam === p.team;
+    const intercepted = ball.kind === 'pass' && foe;
+    const completed = ball.kind === 'pass' && mine;
     const wasPass = completed && p.expressArmed > 0;
+    const shotStolen = ball.shot && foe && !p.inBox;
     const secure = p.inBox ? 9 : completed ? 0.5 : 0.85;
     ball.attachTo(p); p.secureT = secure; p.boxHoldT = 0; if (p.inBox) p.holdT = rand(0.8, 1.3);
     this.audio.play('catch', Math.min(1.2, 0.4 + sp / 15));
-    if (intercepted) { this.ui.ticker(`${p.name} intercepts`, p.team); this.addMeter(p.team, 5); this.arena.ooh(0.8); }
-    if (completed) this.addMeter(p.team, 1);
+    if (p.state === 'layout' && (p.human || intercepted || shotStolen)) {
+      this.ui.callout(intercepted || shotStolen ? 'DIVING PICK' : 'DIVING CATCH', p.name, this.hex(p.team));
+      this.slowmo(0.35, 0.5); this.hitstop = 0.06; this.punch(0.3); this.arena.ooh(1.5); this.audio.play('crowdOoh', 0.7);
+      this.addMeter(p.team, intercepted || shotStolen ? 9 : 4); this.rumble(p, 0.4, 0.5, 120);
+      if (intercepted || shotStolen) p.stats.steals++;
+    } else if (intercepted || shotStolen) {
+      p.stats.steals++;
+      this.ui.callout(p.y > 0.45 ? 'PICKED OFF' : 'INTERCEPTED', p.name, this.hex(p.team));
+      this.hitstop = 0.05; this.punch(0.15); this.addMeter(p.team, 3); this.arena.ooh(0.9); this.rumble(p, 0.3, 0.4, 90);
+    } else if (completed) {
+      this.addMeter(p.team, 1);
+      if (p.state === 'layout') { this.ui.ticker(`${p.name}: diving catch`, p.team); this.arena.ooh(0.8); }
+      if (p.y > 0.6) this.ui.ticker(`${p.name} climbs for it`, p.team);
+    }
     if (wasPass && !p.inBox) { p.expressArmed = 0; this.throwDrive(p, 1, true); }
   }
 
@@ -885,7 +1049,7 @@ export class Match {
     this.arena.netHit(Math.sign(goalX(team)), b.pos.z, b.pos.y, 1.2);
     this.audio.play('goal'); this.audio.play('net', 1.4);
     this.audio.say('goal', true); setTimeout(() => this.audio.say('team' + team, true), 1500);
-    const how = kind === 'express' ? ' · ONE-TIMER' : kind === 'bender' ? ' · BENDER' : kind === 'registered' ? ' · STOMP SHOT' : kind === 'lob' ? ' · LOB' : kind === 'parry' ? ' · OFF THE KEEPER' : empty ? ' · EMPTY NET' : '';
+    const how = kind === 'express' ? ' · ONE-TIMER' : kind === 'bender' ? ' · BENDER' : kind === 'registered' ? ' · STOMP SHOT' : kind === 'lob' ? ' · LOB' : kind === 'parry' ? ' · OFF THE KEEPER' : kind === 'deflect' ? ' · DEFLECTED' : empty ? ' · EMPTY NET' : '';
     const sub = `${TEAM_NAMES[team]}${scorer ? ' · ' + scorer.name : b.thrower && b.thrower.team !== team ? ' · OWN GOAL' : ''}${how}`;
     this.ui.callout('GOAL', sub, this.hex(team), true);
     this.ui.scorePop(team);

@@ -103,7 +103,7 @@ export class TripoModel {
     let timeScale = 1;
     if (a.state === 'celebrate') W.celebrate = 1;
     else if (a.throwT > 0.05 || a.charge > 0) W.throw = 1;
-    else if (a.speedN > 0.08 && !['down', 'slide', 'dive', 'sulk'].includes(a.state)) { W.run = Math.min(1, a.speedN * 1.4); W.idle = 1 - W.run; timeScale = 0.6 + a.speedN * 0.75; }
+    else if (a.speedN > 0.08 && !['down', 'slide', 'dive', 'layout', 'jump', 'sulk'].includes(a.state)) { W.run = Math.min(1, a.speedN * 1.4); W.idle = 1 - W.run; timeScale = 0.6 + a.speedN * 0.75; }
     else W.idle = 1;
     // restart the throw clip on a new throw
     if (this.actions.throw) {
@@ -120,7 +120,7 @@ export class TripoModel {
     }
     this.mixer.update(dt);
     // hold the ball: bend both arms forward over whatever the clip does
-    const reach = a.keeper && a.state === 'normal' && !a.carry && (a.catchT > 0 || a.y > 0.1);
+    const reach = !a.carry && ((a.keeper && a.state === 'normal' && (a.catchT > 0 || a.y > 0.1)) || a.state === 'jump' || a.state === 'layout');
     if (reach) {
       // keeper going up for it: both arms overhead
       const [uL, uR, fL, fR] = this.arms; const q = new THREE.Quaternion();
@@ -139,6 +139,8 @@ export class TripoModel {
     switch (a.state) {
       case 'dive': rx = 1.3; y = 0.35; break;
       case 'slide': rx = 1.48; y = 0.2; break;
+      case 'layout': rx = 1.45; y = 0.3; break;
+      case 'jump': rx = -0.08; break;
       case 'down': { const f = 1 - a.getUp; rx = (a.fallBack ? -1.5 : 1.5) * f; y = 0.2 * f; rz = Math.sin(this.t * 30) * 0.03 * f; break; }
       case 'stumble': rx = 0.55; rz = Math.sin(this.t * 20) * 0.15; break;
       case 'bump': rx = 0.4; ry = -0.5; break;

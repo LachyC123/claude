@@ -88,7 +88,7 @@ export class ProcModel {
     if (a.keeper && sp < 0.5 && a.state === 'normal' && !a.carry && a.throwT <= 0) { // keeper's ready stance
       aL = { x: -0.7, z: 0.75, e: -0.6 }; aR = { x: -0.7, z: -0.75, e: -0.6 }; lKn += 0.35; rKn += 0.35; lUp += 0.25; rUp += 0.25; lean = 0.3; bob -= 0.1;
     }
-    if (a.keeper && (a.catchT > 0 || a.y > 0.1) && a.state === 'normal' && !a.carry) { // hands up for the catch
+    if (((a.keeper && (a.catchT > 0 || a.y > 0.1) && a.state === 'normal') || a.state === 'jump') && !a.carry) { // hands up for the catch
       aL = { x: -2.7, z: 0.45, e: -0.3 }; aR = { x: -2.7, z: -0.45, e: -0.3 }; lean = -0.1; lKn = rKn = 0.3;
     }
     if (a.carry) { // ball held at the chest
@@ -110,6 +110,8 @@ export class ProcModel {
       case 'dive': {
         bodyRX = 1.3; bodyY = 0.35; aL = { x: -2.9, z: 0.25, e: 0 }; aR = { x: -2.9, z: -0.25, e: 0 }; lUp = rUp = 0.15; lKn = rKn = 0.2; lean = 0; break;
       }
+      case 'jump': lKn = rKn = 0.8; lUp = rUp = 0.45; break;
+      case 'layout': bodyRX = 1.45; bodyY = 0.3; aL = { x: -3.0, z: 0.2, e: 0 }; aR = { x: -3.0, z: -0.2, e: 0 }; lUp = rUp = -0.1; lKn = rKn = 0.25; lean = 0; break;
       case 'slide': bodyRX = 1.48; bodyY = 0.2; aL = { x: -2.8, z: 0.4, e: 0 }; aR = { x: -2.8, z: -0.4, e: 0 }; lUp = rUp = 0.1; lKn = rKn = 0.15; lean = 0; break;
       case 'down': {
         const up = a.getUp; // 0 lying .. 1 standing

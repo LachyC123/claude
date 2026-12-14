@@ -37,6 +37,7 @@ export class Ball {
     this.pos = new THREE.Vector3(0, 5, 0);
     this.vel = new THREE.Vector3();
     this.curve = new THREE.Vector3();
+    this.prev = new THREE.Vector3(); // where it was at the start of the step (for swept catches)
     this.spinAxis = new THREE.Vector3(1, 0, 0);
     this.holder = null;
     this.reset();
@@ -67,6 +68,7 @@ export class Ball {
     const ev = [];
     for (const [k, v] of this.noCatch) { if (v - dt <= 0) this.noCatch.delete(k); else this.noCatch.set(k, v - dt); }
     this.postCD = Math.max(0, this.postCD - dt);
+    this.prev.copy(this.pos);
     if (this.holder) {
       this.holder.ballAnchor(this.pos);
       this.vel.copy(this.holder.vel);

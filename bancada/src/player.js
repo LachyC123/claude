@@ -29,6 +29,7 @@ export class Player {
     this.tackleCD = 0; this.secureT = 0; this.holdT = 0; this.kmem = null;
     this.y = 0; this.vy = 0; this.tumble = 0; this.tumbleV = 0; this.flash = 0; this.surgeT = 0;
     this.inBox = false; this.catchT = 0; this.catchCD = 0; this.kdive = null;
+    this.leapCD = 0; this.flying = false; this.flyHit = false; this.layoutQ = 0;
   }
 
   get dir() { return this._dir || (this._dir = new THREE.Vector3()), this._dir.set(Math.sin(this.facing), 0, Math.cos(this.facing)); }
@@ -88,6 +89,7 @@ export class Player {
     this.surgeT = Math.max(0, this.surgeT - dt);
     this.catchT = Math.max(0, this.catchT - dt);
     this.catchCD = Math.max(0, this.catchCD - dt);
+    this.leapCD = Math.max(0, this.leapCD - dt);
     if (this.stateT > 0) this.stateT -= dt;
 
     // stamina
@@ -118,8 +120,29 @@ export class Player {
         break;
       case 'dive':
         accel = 0; wantX = this.vel.x; wantZ = this.vel.z;
-        if (this.stateT <= 0) { this.setState('slide', this.inBox ? 0.45 : 0.62); g.fx.dust(this.pos, 10, 0xc8a878, 4); g.audio.play('skid'); g.audio.play('bodyfall', 0.5); }
+        if (this.flying) {
+          // flying tackle: it ends when you hit the floor. Miss and you're down there a while
+          if (this.y <= 0 && this.vy <= 0 && this.stateT < 0.9) {
+            this.setState('slide', this.flyHit ? 0.3 : 0.8); this.flying = false; this.flyHit = false;
+            g.fx.dust(this.pos, 12, 0xc8a878, 4.5); g.audio.play('skid'); g.audio.play('bodyfall', 0.8); g.landed(this, 6);
+          }
+        } else if (this.stateT <= 0) { this.setState('slide', this.inBox ? 0.45 : 0.62); g.fx.dust(this.pos, 10, 0xc8a878, 4); g.audio.play('skid'); g.audio.play('bodyfall', 0.5); }
         break;
+      case 'jump': {
+        // in the air: a little steering, mostly committed
+        const ms = this.maxSpeed(false); wantX = inp.mx * ms; wantZ = inp.mz * ms; accel = ACCEL * 0.18;
+        if (this.y <= 0 && this.vy <= 0 && this.stateT < 1.1) { this.setState('normal'); g.audio.play('squeak', 0.5); }
+        break;
+      }
+      case 'layout': {
+        // full-length dive for a ball going past: lands into a slide
+        const k = Math.max(0, 1 - 0.5 * dt); this.vel.x *= k; this.vel.z *= k; wantX = this.vel.x; wantZ = this.vel.z; accel = 0;
+        if ((this.y <= 0 && this.vy <= 0 && this.stateT < 0.9) || this.stateT <= 0) {
+          this.setState('slide', this.hasBall ? 0.3 : 0.55);
+          g.fx.dust(this.pos, 10, 0xc8a878, 4); g.audio.play('skid'); g.audio.play('bodyfall', 0.6);
+        }
+        break;
+      }
       case 'slide': {
         const k = Math.max(0, 1 - 7 * dt); this.vel.x *= k; this.vel.z *= k; wantX = this.vel.x; wantZ = this.vel.z; accel = 0;
         if (this.stateT <= 0) { this.setState('normal'); this.hitList.clear(); this.kdive = null; }
