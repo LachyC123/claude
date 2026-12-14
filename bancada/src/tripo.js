@@ -11,10 +11,10 @@ const CLIP_ORDER = ['idle', 'run', 'throw', 'celebrate'];
 const HEIGHT = 1.9;
 
 export async function loadAthlete() {
-  const head = await fetch('assets/models/athlete.glb', { method: 'HEAD' }).catch(() => null);
+  const head = await fetch('assets/models/athlete.gltf.json', { method: 'HEAD' }).catch(() => null);
   if (!head || !head.ok) return null;
   const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-  const gltf = await loader.loadAsync('assets/models/athlete.glb');
+  const gltf = await loader.loadAsync('assets/models/athlete.gltf.json');
   const scene = gltf.scene;
   const box = new THREE.Box3().setFromObject(scene); const size = box.getSize(new THREE.Vector3());
   const scale = HEIGHT / size.y;
@@ -36,7 +36,7 @@ export async function loadAthlete() {
     const n = o.name.toLowerCase();
     const side = /left|_l\b|\.l\b|l_/.test(n) ? 'L' : /right|_r\b|\.r\b|r_/.test(n) ? 'R' : '';
     if (/upperarm|upper_arm|arm$|shoulder/.test(n) && !/fore|lower/.test(n) && side) bones['upper' + side] = bones['upper' + side] || o.name;
-    if (/forearm|lowerarm|lower_arm/.test(n) && side) bones['fore' + side] = o.name;
+    if (/forearm|lowerarm|lower_arm/.test(n) && !/twist|share/.test(n) && side) bones["fore" + side] = o.name;
     if (/spine/.test(n)) bones.spine = bones.spine || o.name;
   });
   return { scene, clips, scale, minY: box.min.y, bones };
@@ -146,10 +146,10 @@ export class TripoModel {
 
 // Static props (the ball): scaled so the model's bounding sphere matches the gameplay radius.
 export async function loadBallModel() {
-  const head = await fetch('assets/models/ball.glb', { method: 'HEAD' }).catch(() => null);
+  const head = await fetch('assets/models/ball.gltf.json', { method: 'HEAD' }).catch(() => null);
   if (!head || !head.ok) return null;
   const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-  const gltf = await loader.loadAsync('assets/models/ball.glb');
+  const gltf = await loader.loadAsync('assets/models/ball.gltf.json');
   const m = gltf.scene;
   const box = new THREE.Box3().setFromObject(m); const c = box.getCenter(new THREE.Vector3()); const sz = box.getSize(new THREE.Vector3());
   const k = (BALL_R * 2) / Math.max(sz.x, sz.y, sz.z);

@@ -85,8 +85,8 @@ CPU levels are Casual, Regular and Ringer. They change both the outfield AI and 
 
 ### Generated models
 
-- `assets/models/athlete.glb`: a rigged character from Tripo Studio, with idle, run, baseball pitch (used as the throw) and victory celebration clips (export id `01a27578-4727-7ab7-b7f5-36c5f496c784`). It's tinted per team, and in keeper colours for keepers. Horizontal root motion is stripped on load so the game owns movement. Dives, falls and spins are layered on top as whole-body motion.
-- `assets/models/ball.glb`: the red-and-white ball, generated with Tripo v2.5 text-to-3D through fal.ai and scaled to the gameplay radius on load.
+- `assets/models/athlete.gltf.json`: a rigged character from Tripo Studio, with idle, run, baseball pitch (used as the throw) and victory celebration clips (export id `01a27578-4727-7ab7-b7f5-36c5f496c784`). It's tinted per team, and in keeper colours for keepers. Horizontal root motion is stripped on load so the game owns movement. Dives, falls and spins are layered on top as whole-body motion.
+- `assets/models/ball.gltf.json`: the red-and-white ball, generated with Tripo v2.5 text-to-3D through fal.ai and scaled to the gameplay radius on load.
 
 Without these files the built-in low-poly player and ball are used. Settings → Character models switches between them.
 
