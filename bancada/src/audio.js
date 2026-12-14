@@ -58,21 +58,25 @@ export class Audio {
       case 'whiff': this._noise(0.22, { type: 'bandpass', f0: 1800, f1: 500, q: 3, gain: 0.25 }); break;
       case 'juke': this._noise(0.25, { type: 'bandpass', f0: 800, f1: 4000, q: 4, gain: 0.3 }); this._crowd(0.35, 0.9); break;
       case 'skid': this._noise(0.35, { type: 'bandpass', f0: 2400, f1: 900, q: 6, gain: 0.18 }); break;
-      case 'swap':
-        this._noise(0.35, { type: 'bandpass', f0: 200, f1: 3000, q: 3, gain: 0.5 });
-        this._tone(0.08, { f0: 600, f1: 1400, gain: 0.25, when: 0.3 }); this._tone(0.12, { f0: 900, f1: 300, gain: 0.25, when: 0.36 }); break;
+      case 'squeak': { // rubber sole on a sports floor
+        const f = 2200 + Math.random() * 1600;
+        this._tone(0.09, { type: 'sine', f0: f, f1: f * 1.25, gain: 0.05 * k }); this._tone(0.07, { type: 'triangle', f0: f * 0.5, f1: f * 0.62, gain: 0.03 * k, when: 0.02 }); break;
+      }
+      case 'post': this._tone(0.9, { type: 'triangle', f0: 880, f1: 860, gain: 0.22 * k }); this._tone(0.7, { type: 'sine', f0: 1320, f1: 1290, gain: 0.12 * k }); this._tone(0.12, { f0: 200, f1: 80, gain: 0.4 }); break;
+      case 'net': this._noise(0.45, { type: 'bandpass', f0: 2600, f1: 900, q: 1.2, gain: 0.25 * k, attack: 0.02 }); break;
+      case 'save': this._tone(0.14, { f0: 150, f1: 60, gain: 0.6 }); this._noise(0.1, { f0: 2200, f1: 500, gain: 0.3 }); this._crowd(0.9, 1.2); break;
+      case 'toss': this._noise(0.3, { type: 'bandpass', f0: 500, f1: 2000, q: 2, gain: 0.2 }); break;
+      case 'stomp': this._tone(0.18, { f0: 70, f1: 38, gain: 0.5 }); this._noise(0.12, { f0: 400, f1: 120, gain: 0.35 }); this._noise(0.08, { type: 'highpass', f0: 3000, gain: 0.05 }); break;
+      case 'clap': for (let i = 0; i < 6; i++) this._noise(0.06, { type: 'bandpass', f0: 1400 + Math.random() * 900, q: 1.5, gain: 0.12, when: Math.random() * 0.04 }); break;
       case 'whistle': this._whistle(0.5); break;
       case 'whistle3': this._whistle(0.18); this._whistle(0.18, 0.25); this._whistle(0.6, 0.5); break;
       case 'goal': this._klaxon(); this._crowd(2.6, 2.2); break;
       case 'block': this._tone(0.12, { f0: 160, f1: 60, gain: 0.5 }); this._noise(0.1, { f0: 1500, f1: 400, gain: 0.3 }); this._crowd(0.5, 0.8); break;
-      case 'alarm': for (let i = 0; i < 3; i++) { this._tone(0.22, { type: 'square', f0: 660, gain: 0.08, when: i * 0.5 }); this._tone(0.22, { type: 'square', f0: 520, gain: 0.08, when: i * 0.5 + 0.25 }); } break;
       case 'blip': this._tone(0.06, { type: 'square', f0: 880, gain: 0.06 }); break;
       case 'join': this._tone(0.08, { type: 'square', f0: 660, gain: 0.08 }); this._tone(0.12, { type: 'square', f0: 990, gain: 0.08, when: 0.08 }); break;
       case 'beep': this._tone(0.15, { type: 'square', f0: 520, gain: 0.1 }); break;
       case 'go': this._tone(0.4, { type: 'square', f0: 1040, gain: 0.12 }); break;
-      case 'drop': this._noise(0.6, { type: 'bandpass', f0: 3000, f1: 300, q: 2, gain: 0.25 }); break;
       case 'charge': this._tone(0.06, { type: 'triangle', f0: 300 + k * 700, gain: 0.05 }); break;
-      case 'loiter': this._tone(0.3, { type: 'square', f0: 330, f1: 300, gain: 0.08 }); break;
       case 'horn': this._klaxon(1.6); this._crowd(2.5, 1.6); break;
       case 'ooh': this._crowd(1.1, 0.8); break;
     }
@@ -112,21 +116,17 @@ export class Audio {
   }
   _ambience() {
     const ctx = this.ctx;
-    // machine hum
-    for (const [f, gv] of [[50, 0.06], [100, 0.025], [150.5, 0.012]]) {
+    // the hall: light hum from the lamps, a crowd murmur that echoes off the roof
+    for (const [f, gv] of [[100, 0.018], [200.5, 0.006]]) {
       const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
-      const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 260;
+      const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 300;
       const g = ctx.createGain(); g.gain.value = gv; o.connect(fl); fl.connect(g); g.connect(this.amb); o.start();
     }
-    // crowd murmur + belt rattle
     const s = ctx.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true;
-    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 550; f.Q.value = 0.6;
-    const g = ctx.createGain(); g.gain.value = 0.05; s.connect(f); f.connect(g); g.connect(this.amb); s.start();
-    const s2 = ctx.createBufferSource(); s2.buffer = this.noiseBuf; s2.loop = true;
-    const f2 = ctx.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 3200; f2.Q.value = 3;
-    const lfo = ctx.createOscillator(); lfo.frequency.value = 9; const lg = ctx.createGain(); lg.gain.value = 0.012;
-    const g2 = ctx.createGain(); g2.gain.value = 0.012; lfo.connect(lg); lg.connect(g2.gain);
-    s2.connect(f2); f2.connect(g2); g2.connect(this.amb); s2.start(); lfo.start();
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 520; f.Q.value = 0.5;
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.17; const lg = ctx.createGain(); lg.gain.value = 0.02;
+    const g = ctx.createGain(); g.gain.value = 0.06; lfo.connect(lg); lg.connect(g.gain);
+    s.connect(f); f.connect(g); g.connect(this.amb); s.start(); lfo.start();
   }
   ambience(on) { if (!this.ctx) return; this.amb.gain.setTargetAtTime(on ? 1 : 0.35, this.ctx.currentTime, 0.4); }
 

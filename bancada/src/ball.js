@@ -1,29 +1,34 @@
 import * as THREE from 'three';
-import { HALF_L, HALF_W, CEIL, LOW_SLOT, HIGH_SLOT, GRAV, BALL_R, BELTS, BELT_SPEED, CARRY_H } from './consts.js';
+import { HALF_L, HALF_W, CEIL, GOAL, GRAV, BALL_R, CARRY_H } from './consts.js';
 
-// The parcel: brown paper, twine, one red stamp.
-function parcelMesh() {
-  const g = new THREE.Group();
-  const c = document.createElement('canvas'); c.width = 64; c.height = 32; const x = c.getContext('2d');
-  x.fillStyle = '#b48a5a'; x.fillRect(0, 0, 64, 32);
-  for (let i = 0; i < 120; i++) { x.fillStyle = `rgba(${90 + Math.random() * 40 | 0},${60 + Math.random() * 30 | 0},30,.25)`; x.fillRect(Math.random() * 64, Math.random() * 32, 2, 1); }
-  x.fillStyle = '#c8392b'; x.fillRect(40, 8, 8, 9); x.fillStyle = '#f4f1e6'; x.fillRect(10, 10, 16, 3); x.fillRect(10, 15, 12, 2);
-  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
-  const body = new THREE.Mesh(new THREE.IcosahedronGeometry(BALL_R, 1), new THREE.MeshLambertMaterial({ map: t, flatShading: true }));
-  g.add(body);
-  const tw = new THREE.MeshLambertMaterial({ color: 0xe9dcb8 });
-  const r1 = new THREE.Mesh(new THREE.TorusGeometry(BALL_R * 1.01, 0.035, 3, 14), tw); g.add(r1);
-  const r2 = r1.clone(); r2.rotation.y = Math.PI / 2; g.add(r2);
-  const r3 = r1.clone(); r3.rotation.x = Math.PI / 2; g.add(r3);
-  const glow = new THREE.Mesh(new THREE.IcosahedronGeometry(BALL_R * 1.35, 1), new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
-  g.add(glow);
-  return { g, glow, body };
+// Fallback ball: red and white panels. Replaced by the generated model when it loads.
+function panelBall() {
+  const geo = new THREE.IcosahedronGeometry(BALL_R, 1).toNonIndexed();
+  const n = geo.attributes.position.count; const col = new Float32Array(n * 3);
+  for (let f = 0; f < n / 3; f++) {
+    const red = ((f >> 2) % 3) === 0; const c = red ? [0.78, 0.1, 0.08] : [0.92, 0.92, 0.9];
+    for (let v = 0; v < 3; v++) col.set(c, (f * 3 + v) * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
 }
 
+const SEGS = (s) => [
+  // posts and crossbar of the goal at end s, as segments
+  [new THREE.Vector3(s * HALF_L, 0, -GOAL.halfW), new THREE.Vector3(s * HALF_L, GOAL.h, -GOAL.halfW)],
+  [new THREE.Vector3(s * HALF_L, 0, GOAL.halfW), new THREE.Vector3(s * HALF_L, GOAL.h, GOAL.halfW)],
+  [new THREE.Vector3(s * HALF_L, GOAL.h, -GOAL.halfW), new THREE.Vector3(s * HALF_L, GOAL.h, GOAL.halfW)],
+];
+const FRAME = [...SEGS(-1), ...SEGS(1)];
+const _c = new THREE.Vector3(), _n = new THREE.Vector3(), _ab = new THREE.Vector3();
+
 export class Ball {
-  constructor(scene) {
-    const m = parcelMesh();
-    this.mesh = m.g; this.glow = m.glow; scene.add(this.mesh);
+  constructor(scene, model = null) {
+    this.mesh = new THREE.Group();
+    this.body = model ? model.clone() : panelBall(); this.mesh.add(this.body);
+    this.glow = new THREE.Mesh(new THREE.IcosahedronGeometry(BALL_R * 1.4, 1), new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.mesh.add(this.glow);
+    scene.add(this.mesh);
     // shadow + landing marker
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(BALL_R * 1.1, 10), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }));
     this.shadow.rotation.x = -Math.PI / 2; scene.add(this.shadow);
@@ -37,10 +42,10 @@ export class Ball {
     this.reset();
   }
   reset() {
-    this.pos.set(0, 12.2, 0); this.vel.set(0, 0, 0); this.curve.set(0, 0, 0);
+    this.pos.set(0, BALL_R, 0); this.vel.set(0, 0, 0); this.curve.set(0, 0, 0);
     this.holder = null; this.kind = null; this.thrower = null; this.throwTeam = -1; this.intended = null;
-    this.slotIn = null; this.noCatch = new Map(); this.registered = false; this.shot = false; this.airT = 0; this.frozen = false;
-    this.lastTouchTeam = -1;
+    this.inNet = 0; this.noCatch = new Map(); this.registered = false; this.shot = false; this.airT = 0; this.frozen = false;
+    this.lastTouchTeam = -1; this.postCD = 0;
   }
   speed() { return this.vel.length(); }
 
@@ -54,13 +59,14 @@ export class Ball {
 
   attachTo(p) {
     this.holder = p; this.kind = null; this.shot = false; this.curve.set(0, 0, 0); this.vel.set(0, 0, 0);
-    this.intended = null; this.lastTouchTeam = p.team; this.noCatch.clear();
+    this.intended = null; this.lastTouchTeam = p.team; this.noCatch.clear(); this.registered = false;
   }
 
-  // returns events: [{type:'bounce'|'wall'|'goal', ...}]
+  // returns events: [{type:'bounce'|'wall'|'post'|'net'|'goal', ...}]
   update(dt, game) {
     const ev = [];
     for (const [k, v] of this.noCatch) { if (v - dt <= 0) this.noCatch.delete(k); else this.noCatch.set(k, v - dt); }
+    this.postCD = Math.max(0, this.postCD - dt);
     if (this.holder) {
       this.holder.ballAnchor(this.pos);
       this.vel.copy(this.holder.vel);
@@ -74,22 +80,32 @@ export class Ball {
         this.pos.y = BALL_R;
         if (this.vel.y < -2.5) {
           ev.push({ type: 'bounce', k: -this.vel.y });
-          this.vel.y *= -0.52; this.vel.x *= 0.86; this.vel.z *= 0.86;
+          this.vel.y *= -0.55; this.vel.x *= 0.86; this.vel.z *= 0.86;
           this.curve.set(0, 0, 0);
           if (this.shot && this.speed() < 12) this.shot = false;
         } else {
           this.vel.y = 0;
-          // rolling friction + belts
           const h = Math.hypot(this.vel.x, this.vel.z);
           const dec = 6 * dt; const k = h > dec ? (h - dec) / h : 0;
           this.vel.x *= k; this.vel.z *= k;
-          const b = game.beltAt(this.pos.x, this.pos.z);
-          if (b) { this.vel.x += (b.dir * BELT_SPEED - this.vel.x) * Math.min(1, 5 * dt); }
           if (this.shot) this.shot = false;
           this.kind = null;
         }
       }
       if (this.pos.y > CEIL) { this.pos.y = CEIL; this.vel.y = -Math.abs(this.vel.y) * 0.5; }
+      // posts and crossbar
+      for (const [a, b] of FRAME) {
+        _ab.subVectors(b, a); const t = Math.max(0, Math.min(1, _n.subVectors(this.pos, a).dot(_ab) / _ab.lengthSq()));
+        _c.copy(a).addScaledVector(_ab, t); _n.subVectors(this.pos, _c); const d = _n.length(), min = BALL_R + GOAL.postR;
+        if (d < min && d > 1e-5) {
+          _n.multiplyScalar(1 / d); this.pos.copy(_c).addScaledVector(_n, min);
+          const vn = this.vel.dot(_n);
+          if (vn < 0) {
+            this.vel.addScaledVector(_n, -1.72 * vn); this.vel.multiplyScalar(0.9); this.curve.set(0, 0, 0);
+            if (this.postCD <= 0 && -vn > 3) { ev.push({ type: 'post', k: -vn, shot: this.shot }); this.postCD = 0.25; }
+          }
+        }
+      }
       // side walls
       for (const s of [-1, 1]) {
         if (s * this.pos.z + BALL_R > HALF_W) {
@@ -97,24 +113,28 @@ export class Ball {
           if (s * this.vel.z > 0) { ev.push({ type: 'wall', k: Math.abs(this.vel.z) }); this.vel.z *= -0.72; this.curve.set(0, 0, 0); }
         }
       }
-      // end walls with slots
+      // end walls with the goal mouth
       for (const s of [-1, 1]) {
         const x = s * this.pos.x;
+        if (this.inNet === s) {
+          // inside the net: soft walls that soak the ball up
+          const back = HALF_L + GOAL.depth - BALL_R;
+          if (x > back) { this.pos.x = s * back; if (s * this.vel.x > 0) { ev.push({ type: 'net', k: Math.abs(this.vel.x), z: this.pos.z, y: this.pos.y, end: s }); this.vel.x *= -0.12; } }
+          const zl = GOAL.halfW - BALL_R;
+          if (Math.abs(this.pos.z) > zl) { this.pos.z = Math.sign(this.pos.z) * zl; this.vel.z *= -0.15; }
+          if (this.pos.y > GOAL.h - BALL_R) { this.pos.y = GOAL.h - BALL_R; this.vel.y = -Math.abs(this.vel.y) * 0.2; }
+          const k = Math.exp(-2.5 * dt); this.vel.x *= k; this.vel.z *= k;
+          continue;
+        }
         if (x + BALL_R > HALF_L) {
-          const z = Math.abs(this.pos.z), y = this.pos.y;
-          const inLow = z < LOW_SLOT.halfW - BALL_R * 0.4 && y < LOW_SLOT.top - BALL_R * 0.4;
-          const inHigh = z < HIGH_SLOT.halfW - BALL_R * 0.4 && y > HIGH_SLOT.bot + BALL_R * 0.4 && y < HIGH_SLOT.top - BALL_R * 0.4;
-          if (this.slotIn === undefined || this.slotIn === null) {
-            if ((inLow || inHigh) && x < HALF_L + 0.1) this.slotIn = { s, pts: inHigh ? 2 : 1 };
-          }
-          if (this.slotIn && this.slotIn.s === s) {
-            // inside the chute: clamp to the opening so it can't sneak sideways
-            if (x > HALF_L + 0.3) { ev.push({ type: 'goal', end: s, pts: this.slotIn.pts }); this.slotIn = null; this.frozen = true; this.vel.set(0, 0, 0); }
+          const inMouth = Math.abs(this.pos.z) < GOAL.halfW && this.pos.y < GOAL.h;
+          if (inMouth) {
+            if (x - BALL_R > HALF_L) { this.inNet = s; this.shot = false; ev.push({ type: 'goal', end: s }); }
           } else {
             this.pos.x = s * (HALF_L - BALL_R);
             if (s * this.vel.x > 0) { ev.push({ type: 'wall', k: Math.abs(this.vel.x), end: s }); this.vel.x *= -0.68; this.curve.set(0, 0, 0); }
           }
-        } else if (this.slotIn && this.slotIn.s === s && x < HALF_L - 0.5) this.slotIn = null;
+        }
       }
     }
     // visuals
@@ -122,13 +142,13 @@ export class Ball {
     const sp = Math.hypot(this.vel.x, this.vel.z);
     if (sp > 0.2 && !this.holder) {
       this.spinAxis.set(this.vel.z, 0, -this.vel.x).normalize();
-      this.mesh.rotateOnWorldAxis(this.spinAxis, sp * dt / BALL_R * (this.curve.lengthSq() > 0 ? 1.6 : 1));
+      this.body.rotateOnWorldAxis(this.spinAxis, sp * dt / BALL_R * (this.curve.lengthSq() > 0 ? 1.6 : 1));
     }
     this.shadow.position.set(this.pos.x, 0.03, this.pos.z);
     const hgt = Math.max(0, this.pos.y - BALL_R);
     this.shadow.scale.setScalar(Math.max(0.5, 1 - hgt * 0.06)); this.shadow.material.opacity = Math.max(0.12, 0.45 - hgt * 0.04);
     // landing marker for lobs
-    const air = !this.holder && this.pos.y > 2.2 && !this.frozen;
+    const air = !this.holder && this.pos.y > 2.6 && !this.frozen && !this.inNet;
     this.marker.visible = air;
     if (air) {
       const vy = this.vel.y, y = this.pos.y - CARRY_H;

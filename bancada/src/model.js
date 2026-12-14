@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { TEAM_COLORS, TEAM_DARK, lerp } from './consts.js';
+import { TEAM_COLORS, TEAM_DARK, KEEPER_COLORS, lerp } from './consts.js';
 
-// Low-poly worker built from primitives, animated procedurally.
+// Low-poly player built from primitives, animated procedurally.
 // Every pose is a function of the player's state so it never fights the gameplay.
 const SKINS = [0xe0b48f, 0xc68e64, 0x9c6a45, 0x6e4a31, 0xf0c9a5];
 const HAIR = [0x1d1612, 0x3b2a1e, 0x6b4a2a, 0xb08850, 0x222222];
@@ -12,15 +12,15 @@ function limb(len, r0, r1, mat, sides = 5) {
 }
 
 export class ProcModel {
-  constructor(team, variant = 0) {
-    const tc = TEAM_COLORS[team];
+  constructor(team, variant = 0, keeper = false) {
+    const tc = keeper ? KEEPER_COLORS[team] : TEAM_COLORS[team];
     const L = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
     const vest = new THREE.MeshStandardMaterial({ color: tc, roughness: 0.35, metalness: 0.55, flatShading: true });
     const shirt = L(team === 0 ? 0x3a3128 : 0x26323b);
     const skin = L(SKINS[(variant * 3 + team) % SKINS.length]);
     const shorts = L(TEAM_DARK[team]);
     const shoe = L(0xe9edf0);
-    const pad = L(0x2a2e33);
+    const pad = L(keeper ? 0xf2f2ee : 0x2a2e33);
     const hair = L(HAIR[(variant * 2 + team * 3) % HAIR.length]);
     this.vestMat = vest;
 
@@ -47,7 +47,7 @@ export class ProcModel {
       const up = limb(0.36, 0.11, 0.09, s > 0 ? shirt : shirt); sh.add(up);
       const el = new THREE.Group(); el.position.y = -0.36; sh.add(el);
       el.add(limb(0.34, 0.085, 0.07, skin));
-      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), pad); hand.position.y = -0.38; el.add(hand);
+      const hs = keeper ? 0.24 : 0.15; const hand = new THREE.Mesh(new THREE.BoxGeometry(hs, hs, hs * 0.7), pad); hand.position.y = -0.38; el.add(hand);
       const cap = new THREE.Mesh(new THREE.IcosahedronGeometry(0.14, 0), vest); sh.add(cap);
       return { sh, el, hand };
     };
@@ -81,7 +81,10 @@ export class ProcModel {
       const s = Math.sin(this.t * 2.4 + a.seed);
       bob = s * 0.015; aL.x = 0.05 + s * 0.03; aR.x = 0.05 - s * 0.03; aL.e = aR.e = -0.25; lKn = rKn = 0.12;
     }
-    if (a.carry) { // parcel hugged at the chest
+    if (a.keeper && sp < 0.5 && a.state === 'normal' && !a.carry && a.throwT <= 0) { // keeper's ready stance
+      aL = { x: -0.7, z: 0.75, e: -0.6 }; aR = { x: -0.7, z: -0.75, e: -0.6 }; lKn += 0.35; rKn += 0.35; lUp += 0.25; rUp += 0.25; lean = 0.3; bob -= 0.1;
+    }
+    if (a.carry) { // ball held at the chest
       aL = { x: -1.05, z: -0.25, e: -1.3 }; aR = { x: -1.05, z: 0.25, e: -1.3 };
     }
     if (a.charge > 0) {

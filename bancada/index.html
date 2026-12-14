@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b0d10">
-<title>NIGHT SORT</title>
-<meta name="claude:search" content="An original arcade 2v2 sports game played in a mail sorting hall at night: throw a parcel into wall slots, shoulder-charge and dive-tackle opponents, curve shots and swap places by pneumatic tube. Low-res late-90s 3D look with brushed metal, conveyor belts and a crowd of workers. Plays with keyboard, gamepads or touch against CPU teams or friends.">
+<title>BANCADA</title>
+<meta name="claude:search" content="An original arcade 2v2 sports game in a municipal sports hall at night: carry the ball, shoulder-charge and dive-tackle opponents, and beat a CPU goalkeeper with drives, benders, lobs and one-timers. Low-res late-90s 3D look, padded boards, metal bleachers and a stomping crowd. Plays with keyboard, gamepads or touch against CPU teams or friends.">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/jsm/"}}</script>
 </head>
@@ -14,11 +14,10 @@
 
 <div id="hud" class="hidden">
   <div id="board">
-    <div class="team t0"><span class="tname">DAY SHIFT</span><b id="s0">0</b></div>
+    <div class="team t0"><span class="tname">BIBS</span><b id="s0">0</b></div>
     <div id="clockbox"><div id="clock">3:00</div><div id="period"></div></div>
-    <div class="team t1"><b id="s1">0</b><span class="tname">NIGHT SHIFT</span></div>
+    <div class="team t1"><b id="s1">0</b><span class="tname">SHIRTS</span></div>
   </div>
-  <div id="beltwarn"></div>
   <div id="tags"></div>
   <div id="callout"><div id="calloutMain"></div><div id="calloutSub"></div></div>
   <div id="ticker"></div>
@@ -28,18 +27,17 @@
     <div id="stick"><i></i></div>
     <div id="tbtns">
       <button data-b="shoot">SHOOT<small>hold</small></button>
-      <button data-b="lob">AIRMAIL</button>
+      <button data-b="lob">LOB</button>
       <button data-b="pass">PASS</button>
       <button data-b="tackle">TACKLE<small>SPIN</small></button>
-      <button data-b="swap">SWAP</button>
       <button data-b="sprint">SPRINT</button>
     </div>
   </div>
 </div>
 
 <div id="menu" class="screen">
-  <div class="logo"><span>NIGHT</span><span>SORT</span></div>
-  <p class="tag">Two-a-side parcel ball, played on the sorting floor after the last van leaves.</p>
+  <div class="logo"><span>BAN</span><span>CADA</span></div>
+  <p class="tag">Two-a-side carry ball with a keeper in each goal. Played in the municipal pavilion after the futsal kids go home, in front of whoever stayed to watch.</p>
   <div class="mbtns">
     <button id="btnPlay" class="big">PLAY</button>
     <button id="btnHow">HOW TO PLAY</button>
@@ -49,20 +47,20 @@
 </div>
 
 <div id="lobby" class="screen hidden">
-  <h2>CLOCK IN</h2>
-  <p class="sub">Press any action button on a keyboard or gamepad to join. Left / right picks your shift. Empty spots go to the CPU.</p>
+  <h2>PICK SIDES</h2>
+  <p class="sub">Press any action button on a keyboard or gamepad to join. Left / right picks your side. You play one player for the whole match. Keepers are always CPU. Empty spots go to the CPU.</p>
   <div id="slots">
-    <div class="side s0"><h3>DAY SHIFT</h3><div class="list" id="list0"></div></div>
-    <div class="side s1"><h3>NIGHT SHIFT</h3><div class="list" id="list1"></div></div>
+    <div class="side s0"><h3>BIBS</h3><div class="list" id="list0"></div></div>
+    <div class="side s1"><h3>SHIRTS</h3><div class="list" id="list1"></div></div>
   </div>
   <div class="row">
-    <label>CPU <select id="optDiff"><option value="0">Temp</option><option value="1" selected>Full-timer</option><option value="2">Night Manager</option></select></label>
+    <label>CPU <select id="optDiff"><option value="0">Casual</option><option value="1" selected>Regular</option><option value="2">Ringer</option></select></label>
     <label>Length <select id="optLen"><option value="120">2 min</option><option value="180" selected>3 min</option><option value="300">5 min</option></select></label>
-    <label>Win at <select id="optCap"><option value="7" selected>7 pts</option><option value="11">11 pts</option><option value="0">Clock only</option></select></label>
+    <label>Win at <select id="optCap"><option value="5">5 goals</option><option value="7" selected>7 goals</option><option value="0">Clock only</option></select></label>
   </div>
   <div class="mbtns h">
     <button id="btnBack">BACK</button>
-    <button id="btnStart" class="big">START SHIFT</button>
+    <button id="btnStart" class="big">START</button>
   </div>
   <p class="foot" id="lobbyHint">Start: Enter / Start button</p>
 </div>
@@ -71,31 +69,31 @@
   <h2>HOW TO PLAY</h2>
   <div class="howgrid">
     <div class="card">
-      <h4>Post the parcel</h4>
-      <p>Each end wall has two slots. The <b>floor slot</b> is worth <b>1</b>. The small <b>First Class</b> slot up high is worth <b>2</b>. First to 7, or most points at the horn.</p>
+      <h4>Score</h4>
+      <p>Carry the ball and throw it past the <b>keeper</b> into their goal. Every goal is 1. First to 7, or most goals at the horn. A tie goes to sudden death.<br>The shaded half-circle is the <b>keeper's area</b>. Only the keeper stands in it, so you shoot from outside.</p>
     </div>
     <div class="card">
       <h4>Shots</h4>
-      <p><b>Drive</b>: hold SHOOT to charge, release. Hard and flat.<br><b>Bender</b>: hold left/right across the goal as you release. It swings out wide and curls back in around a blocker.<br><b>Airmail</b>: lob for the First Class slot. Slow wind-up, worse from far out.<br><b>Express</b>: press SHOOT while a pass is on its way to you. You hit it first time, faster than any other shot.</p>
+      <p><b>Drive</b>: hold SHOOT to charge, release. Harder shots fly higher. The top corners are hard for keepers to reach.<br><b>Bender</b>: hold left/right across the goal as you release. It swings out wide and curls back in, and keepers read it late.<br><b>Lob</b>: a chip that drops under the bar. Use it when the keeper has come off the line.<br><b>One-timer</b>: press SHOOT while a pass is on its way to you. You hit it first time, faster than the keeper can react.</p>
     </div>
     <div class="card">
       <h4>Tackles</h4>
-      <p><b>Bump</b>: TACKLE. A short shoulder charge, and it's legal on anyone, ball or not.<br><b>Dive</b>: TACKLE while sprinting. Long reach, but you're on the floor if you miss.<br>Hitting a carrier from behind or at full speed is a <b>STAMP</b>.<br>Carrying the parcel? TACKLE becomes a <b>Spin</b>. Time it and the tackler falls on their face.</p>
+      <p><b>Bump</b>: TACKLE. A short shoulder charge, and it's legal on anyone, ball or not.<br><b>Dive</b>: TACKLE while sprinting. Long reach, but you're on the floor if you miss.<br>Diving into a carrier from behind, or hitting them at full speed, <b>WRECKS</b> them.<br>Carrying the ball? TACKLE becomes a <b>Spin</b>. Time it and the tackler falls on their face. Face a bump square on and you <b>brace</b> it off.</p>
     </div>
     <div class="card">
-      <h4>The floor</h4>
-      <p><b>Belts</b> carry you and the parcel, and hitting someone off a belt hits harder. They reverse at shift change.<br><b>Swap</b>: you and your teammate trade places by pneumatic tube, parcel and all. Shared cooldown.<br><b>No loitering</b>: stand in your own bay too long and you get moved on.<br>The parcel is heavy. Carrying it wears you out, so pass.</p>
+      <h4>The stand</h4>
+      <p>Big hits, steals, blocks and saves get the crowd going. Fill your <b>STOMP</b> meter and the bleachers start stomping. Your next shot is a <b>Stomp Shot</b>: it goes straight through a keeper or a blocker.<br>Carrying the ball wears you out, so pass. Keepers hold what they catch and throw it to whoever is open.</p>
     </div>
   </div>
   <table class="keys">
     <tr><th></th><th>Keyboard A</th><th>Keyboard B</th><th>Gamepad</th></tr>
     <tr><td>Move</td><td>WASD</td><td>Arrows</td><td>Left stick</td></tr>
-    <tr><td>Sprint</td><td>Shift</td><td>Right Ctrl / Num +</td><td>RT / R1</td></tr>
+    <tr><td>Sprint</td><td>Shift / Space</td><td>Right Ctrl / Num +</td><td>RT / R1 / LB</td></tr>
     <tr><td>Pass (hold = lob pass)</td><td>J</td><td>Num 1 / ,</td><td>A / ✕</td></tr>
     <tr><td>Shoot (hold to charge)</td><td>K</td><td>Num 2 / .</td><td>X / □</td></tr>
-    <tr><td>Airmail lob shot</td><td>I</td><td>Num 5 / ;</td><td>Y / △</td></tr>
+    <tr><td>Lob shot</td><td>I</td><td>Num 5 / ;</td><td>Y / △</td></tr>
     <tr><td>Tackle / Spin</td><td>L</td><td>Num 3 / /</td><td>B / ○</td></tr>
-    <tr><td>Swap</td><td>Space</td><td>Num 0 / '</td><td>LB / L1</td></tr>
+    
   </table>
   <div class="mbtns h"><button id="btnHowBack" class="big">GOT IT</button></div>
 </div>
@@ -113,7 +111,7 @@
 </div>
 
 <div id="pause" class="screen dim hidden">
-  <h2>BREAK ROOM</h2>
+  <h2>TIMEOUT</h2>
   <div class="mbtns">
     <button id="btnResume" class="big">RESUME</button>
     <button id="btnRestart">RESTART</button>
@@ -131,7 +129,7 @@
   </div>
 </div>
 
-<div id="loading">CLOCKING IN…</div>
+<div id="loading">WARMING UP…</div>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

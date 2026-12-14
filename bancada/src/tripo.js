@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { TEAM_COLORS, lerp } from './consts.js';
+import { TEAM_COLORS, KEEPER_COLORS, BALL_R, lerp } from './consts.js';
 
 // Tripo-generated athlete (assets/models/athlete.glb): rigged, with idle / run / throw / celebrate clips.
 // Animation clips drive the body; dives, falls and spins are layered on top as whole-body transforms,
@@ -21,11 +21,15 @@ export async function loadAthlete() {
   const clips = {};
   gltf.animations.forEach((c, i) => {
     const key = CLIP_ORDER[i] || c.name;
-    // strip root translation so the game owns movement
-    c.tracks = c.tracks.filter((t) => !(t.name.endsWith('.position') && /hip|root|pelvis/i.test(t.name) && false));
+    // strip horizontal root motion so the game owns movement (keep the vertical bob)
+    for (const t of c.tracks) {
+      if (!t.name.endsWith('.position') || !/^(hip|boneroot)\b/i.test(t.name.split('.')[0])) continue;
+      const v = t.values; const x0 = v[0], z0 = v[2];
+      for (let i = 0; i < v.length; i += 3) { v[i] = x0; v[i + 2] = z0; }
+    }
     clips[key] = c;
   });
-  // find arm bones so we can hold the parcel against the chest
+  // find arm bones so we can hold the ball against the chest
   const bones = {};
   scene.traverse((o) => {
     if (!o.isBone) return;
@@ -39,13 +43,13 @@ export async function loadAthlete() {
 }
 
 export class TripoModel {
-  constructor(a, team, variant) {
+  constructor(a, team, variant, keeper = false) {
     this.root = new THREE.Group();
     this.body = new THREE.Group(); this.root.add(this.body);
     const m = SkeletonUtils.clone(a.scene);
     m.scale.setScalar(a.scale); m.position.y = -a.minY * a.scale;
     this.inner = m;
-    const tint = new THREE.Color(TEAM_COLORS[team]);
+    const tint = new THREE.Color(keeper ? KEEPER_COLORS[team] : TEAM_COLORS[team]);
     this.mats = [];
     m.traverse((o) => {
       if (o.isMesh) {
@@ -54,7 +58,7 @@ export class TripoModel {
         const cl = src.map((mm) => {
           const c = mm.clone();
           // light team tint over the mostly-white kit
-          c.color = new THREE.Color(1, 1, 1).lerp(tint, 0.55);
+          c.color = new THREE.Color(1, 1, 1).lerp(tint, 0.82);
           if (c.emissive) { c.emissive = tint.clone().multiplyScalar(0.06); }
           c.roughness = 0.75; c.metalness = 0.15; c.flatShading = true; c.needsUpdate = true;
           this.mats.push(c); return c;
@@ -64,7 +68,7 @@ export class TripoModel {
     });
     this.body.add(m);
     // team bib so the sides read at a glance even at low resolution
-    const bib = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.3, 0.42, 6, 1, true), new THREE.MeshStandardMaterial({ color: TEAM_COLORS[team], roughness: 0.35, metalness: 0.55, flatShading: true, side: THREE.DoubleSide }));
+    const bib = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.3, 0.42, 6, 1, true), new THREE.MeshStandardMaterial({ color: keeper ? KEEPER_COLORS[team] : TEAM_COLORS[team], roughness: 0.35, metalness: 0.55, flatShading: true, side: THREE.DoubleSide }));
     bib.position.y = 1.18; this.bib = bib;
     this.spineBone = a.bones.spine ? m.getObjectByName(a.bones.spine) : null;
     if (this.spineBone) {
@@ -112,8 +116,8 @@ export class TripoModel {
       if (n === 'run') this.actions[n].timeScale = timeScale;
     }
     this.mixer.update(dt);
-    // hold the parcel: bend both arms forward over whatever the clip does
-    if (a.carry) {
+    // hold the ball: bend both arms forward over whatever the clip does
+    if (a.carry || (a.keeper && a.state === 'normal' && a.speedN < 0.5 && a.throwT <= 0)) {
       const [uL, uR, fL, fR] = this.arms;
       const q = new THREE.Quaternion();
       if (uL) { uL.quaternion.multiply(q.setFromEuler(new THREE.Euler(-0.9, 0, 0.5))); }
@@ -138,4 +142,18 @@ export class TripoModel {
     this.body.position.z = -Math.sin(rx) * 0.85;
   }
   setGlow(k) { for (const m of this.mats) if (m.emissive) m.emissive.setRGB(k * 0.5, k * 0.25, k * 0.2); }
+}
+
+// Static props (the ball): scaled so the model's bounding sphere matches the gameplay radius.
+export async function loadBallModel() {
+  const head = await fetch('assets/models/ball.glb', { method: 'HEAD' }).catch(() => null);
+  if (!head || !head.ok) return null;
+  const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+  const gltf = await loader.loadAsync('assets/models/ball.glb');
+  const m = gltf.scene;
+  const box = new THREE.Box3().setFromObject(m); const c = box.getCenter(new THREE.Vector3()); const sz = box.getSize(new THREE.Vector3());
+  const k = (BALL_R * 2) / Math.max(sz.x, sz.y, sz.z);
+  const g = new THREE.Group(); m.position.copy(c).multiplyScalar(-k); m.scale.setScalar(k); g.add(m);
+  m.traverse((o) => { if (o.isMesh) { o.material.roughness = 0.55; o.material.metalness = 0.0; } });
+  return g;
 }

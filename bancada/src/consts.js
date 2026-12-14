@@ -1,20 +1,12 @@
-// Pitch: x runs goal to goal, z across, y up. Day shift (team 0) defends -x and attacks +x.
+// Pitch: x runs goal to goal, z across, y up. BIBS (team 0) defend -x and attack +x.
 export const HALF_L = 22;
 export const HALF_W = 13;
 export const WALL_TOP = 9;          // invisible containment height
 export const CEIL = 12;
 
-export const LOW_SLOT = { halfW: 2.6, top: 1.45 };          // floor slot: 1 point
-export const HIGH_SLOT = { halfW: 1.25, bot: 3.0, top: 4.25 }; // First Class: 2 points
-export const BAY_R = 3.6;           // "sorting bay" crease radius
-export const LOITER_MAX = 2.6;      // seconds a defender may stand in own bay
-
-export const BELTS = [
-  { z: 7.2, halfW: 1.7, x0: -15, x1: 15, dir: 1 },
-  { z: -7.2, halfW: 1.7, x0: -15, x1: 15, dir: -1 },
-];
-export const BELT_SPEED = 4.2;
-export const SHIFT_CHANGE_EVERY = 45;
+// Goals sit in the end walls, mouth on the line x = ±HALF_L.
+export const GOAL = { halfW: 2.7, h: 2.4, depth: 1.8, postR: 0.1 };
+export const CREASE_R = 4.4;        // keeper's area: outfield players can't stand in it
 
 export const GRAV = 24;
 export const BALL_R = 0.38;
@@ -30,7 +22,8 @@ export const CATCH_MAX_SPEED = 23;  // faster balls deflect off bodies instead o
 
 export const TEAM_COLORS = [0xe2a43a, 0x39a6d6];
 export const TEAM_DARK = [0x5a3a0a, 0x0e3a52];
-export const TEAM_NAMES = ['DAY SHIFT', 'NIGHT SHIFT'];
+export const KEEPER_COLORS = [0x52c25a, 0xd8508f];
+export const TEAM_NAMES = ['BIBS', 'SHIRTS'];
 
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;

@@ -1,21 +1,15 @@
 import * as THREE from 'three';
 import { rand } from './consts.js';
 
-// Particles: burst envelopes on hits, dust puffs, impact rings, ball trails, swap tubes.
+// Particles: confetti on goals, sweat and dust on hits, impact rings, ball trails.
 export class FX {
   constructor(scene) {
     this.scene = scene;
     this.max = 500;
-    // envelopes (instanced quads)
-    const eg = new THREE.PlaneGeometry(0.34, 0.22);
-    const etex = (() => {
-      const c = document.createElement('canvas'); c.width = 32; c.height = 20; const g = c.getContext('2d');
-      g.fillStyle = '#f4f1e6'; g.fillRect(0, 0, 32, 20); g.strokeStyle = '#9a917c'; g.lineWidth = 1.5;
-      g.beginPath(); g.moveTo(0, 0); g.lineTo(16, 11); g.lineTo(32, 0); g.stroke();
-      g.fillStyle = '#c8392b'; g.fillRect(24, 3, 5, 6);
-      const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
-    })();
-    this.env = new THREE.InstancedMesh(eg, new THREE.MeshLambertMaterial({ map: etex, side: THREE.DoubleSide }), this.max);
+    // confetti / paper strips (instanced quads, coloured per instance)
+    const eg = new THREE.PlaneGeometry(0.16, 0.26);
+    this.env = new THREE.InstancedMesh(eg, new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }), this.max);
+    this.env.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 3), 3);
     this.env.frustumCulled = false; scene.add(this.env);
     this.envs = [];
     // generic sprite-ish cubes (dust, sparks)
@@ -24,7 +18,6 @@ export class FX {
     this.bits.frustumCulled = false; scene.add(this.bits);
     this.bitList = [];
     this.rings = [];
-    this.tubes = [];
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(); this._s = new THREE.Vector3(); this._p = new THREE.Vector3();
     this._c = new THREE.Color();
     // trail
@@ -42,14 +35,21 @@ export class FX {
     this.trailOn = 0;
   }
 
-  envelopes(pos, dir, n = 14, power = 1) {
+  confetti(pos, dir, n = 14, power = 1, col = 0xffffff) {
+    const c2 = new THREE.Color(col), w = new THREE.Color(0xf4f1e6);
     for (let i = 0; i < n && this.envs.length < this.max; i++) {
       this.envs.push({
         p: new THREE.Vector3(pos.x, pos.y + rand(0.6, 1.4), pos.z),
         v: new THREE.Vector3(dir.x * rand(2, 7) * power + rand(-3, 3), rand(4, 10) * power, dir.z * rand(2, 7) * power + rand(-3, 3)),
         r: new THREE.Vector3(rand(0, 6), rand(0, 6), rand(0, 6)), w: new THREE.Vector3(rand(-12, 12), rand(-12, 12), rand(-12, 12)),
-        life: rand(1.6, 2.6), ground: false,
+        life: rand(1.6, 2.6), ground: false, col: Math.random() < 0.7 ? c2 : w,
       });
+    }
+  }
+  sweat(pos, dir, n = 10) {
+    for (let i = 0; i < n && this.bitList.length < this.max; i++) {
+      const v = new THREE.Vector3(dir.x * rand(1, 5) + rand(-2, 2), rand(2, 5), dir.z * rand(1, 5) + rand(-2, 2));
+      this.bitList.push({ p: new THREE.Vector3(pos.x, 1.4, pos.z), v, life: rand(0.3, 0.6), max: 0.6, s: rand(0.05, 0.1), col: new THREE.Color(0xd8f0ff), g: 14 });
     }
   }
   dust(pos, n = 6, col = 0x8d8a80, speed = 2, size = 0.18) {
@@ -69,21 +69,12 @@ export class FX {
     m.rotation.x = -Math.PI / 2; m.position.set(pos.x, y, pos.z); this.scene.add(m);
     this.rings.push({ m, life, max: life, size });
   }
-  tube(a, b) {
-    const mid = a.clone().add(b).multiplyScalar(0.5); mid.y = 7 + a.distanceTo(b) * 0.12;
-    const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(a.x, 1, a.z), mid, new THREE.Vector3(b.x, 1, b.z));
-    const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.45, 6), new THREE.MeshBasicMaterial({ color: 0x9fe3ff, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending }));
-    this.scene.add(m);
-    const caps = [0, 1].map(() => { const c = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 0.6, 2, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); this.scene.add(c); return c; });
-    this.tubes.push({ m, curve, caps, life: 0.55, max: 0.55 });
-  }
   setTrail(on, col) { this.trailOn = on; if (col !== undefined) this.trailMat.uniforms.col.value.setHex(col); if (!on) this.trailPts.length = 0; }
   pushTrail(p, w) { if (!this.trailOn) return; this.trailPts.unshift({ x: p.x, y: p.y, z: p.z, w }); if (this.trailPts.length > this.trailN) this.trailPts.pop(); }
 
   clear() {
     this.envs.length = 0; this.bitList.length = 0;
     for (const r of this.rings) { this.scene.remove(r.m); r.m.geometry.dispose(); } this.rings.length = 0;
-    for (const t of this.tubes) { this.scene.remove(t.m, ...t.caps); } this.tubes.length = 0;
     this.trailPts.length = 0;
   }
 
@@ -103,9 +94,9 @@ export class FX {
     for (const e of this.envs) {
       const s = Math.min(1, e.life * 3);
       this._q.setFromEuler(this._e.set(e.r.x, e.r.y, e.r.z)); this._s.set(s, s, s);
-      m.compose(e.p, this._q, this._s); this.env.setMatrixAt(n++, m);
+      m.compose(e.p, this._q, this._s); this.env.setColorAt(n, e.col); this.env.setMatrixAt(n++, m);
     }
-    this.env.count = n; this.env.instanceMatrix.needsUpdate = true;
+    this.env.count = n; this.env.instanceMatrix.needsUpdate = true; this.env.instanceColor.needsUpdate = true;
     n = 0;
     for (let i = this.bitList.length - 1; i >= 0; i--) {
       const b = this.bitList[i]; b.life -= dt;
@@ -122,14 +113,6 @@ export class FX {
       const r = this.rings[i]; r.life -= dt; const k = 1 - r.life / r.max;
       if (r.life <= 0) { this.scene.remove(r.m); r.m.geometry.dispose(); r.m.material.dispose(); this.rings.splice(i, 1); continue; }
       const s = 0.3 + k * r.size; r.m.scale.set(s, s, s); r.m.material.opacity = 1 - k;
-    }
-    for (let i = this.tubes.length - 1; i >= 0; i--) {
-      const t = this.tubes[i]; t.life -= dt; const k = 1 - t.life / t.max;
-      if (t.life <= 0) { this.scene.remove(t.m, ...t.caps); t.m.geometry.dispose(); this.tubes.splice(i, 1); continue; }
-      t.m.material.opacity = 0.5 * (1 - k * k);
-      const u = Math.min(1, k * 1.6);
-      t.curve.getPoint(u, t.caps[0].position); t.curve.getPoint(1 - u, t.caps[1].position);
-      for (const c of t.caps) c.visible = u < 1;
     }
     // ball trail ribbon (camera-facing-ish: widen along view-perpendicular axis)
     const pos = this.trail.geometry.attributes.position, al = this.trail.geometry.attributes.alpha;

@@ -7,7 +7,7 @@ import { Input } from './input.js';
 import { UI } from './ui.js';
 import { Match } from './match.js';
 import { ProcModel } from './model.js';
-import { loadAthlete, TripoModel } from './tripo.js';
+import { loadAthlete, loadBallModel, TripoModel } from './tripo.js';
 import { TEAM_NAMES } from './consts.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,7 +15,7 @@ const CPU_NAMES = ['RUI', 'TÂNIA', 'ZÉ', 'FILIPA', 'NUNO', 'SARA', 'BETO', 'IN
 
 class App {
   constructor() {
-    this.settings = Object.assign({ retro: true, shake: true, voice: true, vol: 0.8, models: 'auto' }, JSON.parse(localStorage.getItem('nightsort.settings') || '{}'));
+    this.settings = Object.assign({ retro: true, shake: true, voice: true, vol: 0.8, models: 'auto' }, JSON.parse(localStorage.getItem('bancada.settings') || '{}'));
     this.r = new Renderer($('view'));
     this.r.setRetro(this.settings.retro);
     this.arena = new Arena(this.r.scene);
@@ -23,7 +23,7 @@ class App {
     this.audio = new Audio(); this.audio.setVolume(this.settings.vol); this.audio.voiceOn = this.settings.voice;
     this.input = new Input();
     this.ui = new UI(this.r.camera);
-    this.athlete = null;
+    this.athlete = null; this.ballModel = null;
     this.screen = 'menu'; this.focusIdx = 0;
     this.joined = []; // {dev, team}
     this.match = null; this.demo = true; this.paused = false;
@@ -32,16 +32,20 @@ class App {
     this.bindDOM();
     this.applySettingsUI();
     this.last = performance.now();
-    loadAthlete().then((a) => { this.athlete = a; if (a && this.settings.models === 'auto' && this.demo) this.startDemo(); }).catch(() => {});
+    // generated models load in the background; the attract match restarts with them when they arrive
+    Promise.all([loadAthlete().catch(() => null), loadBallModel().catch(() => null)]).then(([a, b]) => {
+      this.athlete = a; this.ballModel = b;
+      if ((a || b) && this.demo) this.startDemo();
+    });
     this.startDemo();
     this.updateFocus();
     $('loading').classList.add('hidden');
     requestAnimationFrame((t) => this.loop(t));
   }
 
-  makeModel(team, slot) {
-    if (this.athlete && this.settings.models === 'auto') return new TripoModel(this.athlete, team, slot);
-    return new ProcModel(team, slot);
+  makeModel(team, slot, keeper = false) {
+    if (this.athlete && this.settings.models === 'auto') return new TripoModel(this.athlete, team, slot, keeper);
+    return new ProcModel(team, slot, keeper);
   }
 
   // ---------- screens ----------
@@ -81,7 +85,7 @@ class App {
     const s = this.settings;
     s.retro = $('setRetro').checked; s.shake = $('setShake').checked; s.voice = $('setVoice').checked; s.vol = +$('setVol').value;
     const prevModels = s.models; s.models = $('setModels').value;
-    localStorage.setItem('nightsort.settings', JSON.stringify(s));
+    localStorage.setItem('bancada.settings', JSON.stringify(s));
     this.r.setRetro(s.retro); this.audio.setVolume(s.vol); this.audio.voiceOn = s.voice;
     if (this.match) this.match.shakeOn = s.shake;
     if (prevModels !== s.models && this.demo) this.startDemo();
@@ -100,9 +104,9 @@ class App {
         const i = this.joined.indexOf(j);
         list.insertAdjacentHTML('beforeend', `<div class="slot human"><span>P${i + 1}</span><span class="dev">${this.input.get(j.dev).label} · ◀ ▶ to switch</span></div>`);
       });
-      for (let k = hum.length; k < 2; k++) list.insertAdjacentHTML('beforeend', `<div class="slot cpu"><span>CPU</span><span class="dev">${['Temp', 'Full-timer', 'Night Manager'][$('optDiff').value]}</span></div>`);
+      for (let k = hum.length; k < 2; k++) list.insertAdjacentHTML('beforeend', `<div class="slot cpu"><span>CPU</span><span class="dev">${['Casual', 'Regular', 'Ringer'][$('optDiff').value]}</span></div>`);
     }
-    $('lobbyHint').textContent = this.joined.length ? 'Start: Enter / Start button' : 'Nobody clocked in. Press J (keyboard) or A (gamepad), or just START to play on Keyboard A.';
+    $('lobbyHint').textContent = this.joined.length ? 'Start: Enter / Start button' : 'Nobody has joined. Press J (keyboard) or A (gamepad), or just START to play on Keyboard A.';
   }
   lobbyInput() {
     for (const d of this.input.list()) {
@@ -170,16 +174,17 @@ class App {
   showFinal(m) {
     if (this.match !== m) return;
     const [a, b] = [m.teams[0].score, m.teams[1].score];
-    $('finalWho').innerHTML = m.winner < 0 ? '<span>SHIFT</span><span>DRAWN</span>' : `<span>${m.winner === 0 ? 'DAY' : 'NIGHT'}</span><span>SHIFT WINS</span>`;
+    $('finalWho').innerHTML = m.winner < 0 ? '<span>ALL</span><span>SQUARE</span>' : `<span>${m.winner === 0 ? 'BIBS' : 'SHIRTS'}</span><span>WIN</span>`;
     $('finalWho').querySelector('span:last-child').style.color = m.winner === 1 ? 'var(--night)' : 'var(--day)';
     $('finalScore').innerHTML = `<span style="color:var(--day)">${a}</span> – <span style="color:var(--night)">${b}</span>`;
     const rows = [...m.players].sort((x, y) => (y.stats.points * 3 + y.stats.stamps * 2 + y.stats.steals) - (x.stats.points * 3 + x.stats.stamps * 2 + x.stats.steals));
     const mvp = rows[0];
-    let h = '<div class="h">WORKER</div><div class="h">PTS · STAMPS · STEALS</div><div class="h">BLOCKS · JUKES · PASSES</div>';
+    let h = '<div class="h">PLAYER</div><div class="h">GOALS · WRECKS · STEALS</div><div class="h">BLOCKS · JUKES · PASSES</div>';
     for (const p of rows) {
       const col = p.team ? 'var(--night)' : 'var(--day)';
-      h += `<div style="color:${col}">${p.name}${p === mvp ? ' ★ EMPLOYEE OF THE NIGHT' : ''}</div><div>${p.stats.points} · ${p.stats.stamps} · ${p.stats.steals}</div><div>${p.stats.blocks} · ${p.stats.jukes} · ${p.stats.passes}</div>`;
+      h += `<div style="color:${col}">${p.name}${p === mvp ? ' ★ PLAYER OF THE NIGHT' : ''}</div><div>${p.stats.points} · ${p.stats.stamps} · ${p.stats.steals}</div><div>${p.stats.blocks} · ${p.stats.jukes} · ${p.stats.passes}</div>`;
     }
+    for (const k of m.keepers) h += `<div style="color:${k.team ? 'var(--night)' : 'var(--day)'};opacity:.75">${k.team ? 'SHIRTS' : 'BIBS'} KEEPER</div><div>${k.stats.saves} saves</div><div></div>`;
     $('finalStats').innerHTML = h;
     this.show('final');
   }
@@ -212,7 +217,7 @@ class App {
         const cam = this.r.camera; cam.position.y += 3; cam.position.z += 4; cam.lookAt(this.match.cam.look);
       }
     }
-    this.arena.update(this.paused ? 0 : dt, this.match ? this.match.beltDirs : [1, -1], this.match ? this.match.beltOn : true);
+    this.arena.update(this.paused ? 0 : dt, this.match && !this.demo ? this.match : null);
     this.fx.update(this.paused ? 0 : dt);
     this.r.render(dt);
   }

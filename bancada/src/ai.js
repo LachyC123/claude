@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HALF_L, HALF_W, GRAV, RUN, BAY_R, BELTS, CARRY_H, clamp, rand, goalX, ownGoalX } from './consts.js';
+import { HALF_L, HALF_W, GRAV, RUN, CREASE_R, GOAL, CARRY_H, clamp, rand, goalX, ownGoalX } from './consts.js';
 
 const DIFF = [
   { react: 0.34, tackle: 0.45, aim: 1.35, spin: 0.2, dive: 0.15, express: 0.25, lob: 0.25, smart: 0.4 },
@@ -48,6 +48,8 @@ export class AI {
     return { o: best, d: bd };
   }
 
+  markOf(p) { return p.ai && p.ai.role === 'mark' ? p.ai.mark : null; }
+
   think(p, dt) {
     const g = this.g, b = g.ball, m = this.mem(p), D = this.d;
     const out = { mx: 0, mz: 0, sprint: false, aimLat: m.aimLat, noBend: m.noBend };
@@ -64,9 +66,9 @@ export class AI {
     if (holder === p) {
       m.role = 'carry';
       if (p.charging === 'drive') {
-        m.charge -= dt; out.shootHeld = m.charge > 0; out.mx = (gx - p.pos.x) * 0.02; return out;
+        m.charge -= dt; out.shootHeld = m.charge > 0; out.mx = (gx - p.pos.x) * 0.02; out.aimLat = m.aimLat; out.noBend = m.noBend; out.aimHigh = m.aimHigh; return out;
       }
-      if (p.charging === 'lob') return out;
+      if (p.charging === 'lob') { out.aimLat = m.aimLat; return out; }
       const dist = Math.hypot(gx - p.pos.x, p.pos.z);
       const { o: near, d: nd } = this.nearestOpp(p);
       const pressured = nd < 2.8;
@@ -82,44 +84,48 @@ export class AI {
       }
       if (replan) {
         m.plan = null;
-        const keeper = g.opponents(p).find((o) => Math.abs(o.pos.x - gx) < 6 && Math.abs(o.pos.z) < 4 && !o.grounded);
+        const keeper = g.teams[1 - p.team].keeper;
+        const kOff = keeper && !keeper.grounded ? Math.abs(keeper.pos.x - gx) : 0; // how far the keeper has come off the line
+        const kDown = !keeper || keeper.grounded || keeper.state === 'dive';
         const mateOpen = mate && !mate.grounded && mate.state !== 'stumble' && this.nearestOpp(mate).d > 3.8;
         const mateAhead = mate && sgn * (mate.pos.x - p.pos.x) > 2.5;
         const lead = mate ? Math.hypot(mate.pos.x - p.pos.x, mate.pos.z - p.pos.z) / 19 : 0;
         const mateLane = mate && this.laneClear(p, mate.pos.x + mate.vel.x * lead, mate.pos.z + mate.vel.z * lead, null, 1.9) && this.laneClear(p, mate.pos.x, mate.pos.z, null, 1.6);
         const mateCalled = mate && mate.human && mate.callT > 0;
-        // shooting
-        if (dist < 17.5) {
-          const lobOK = dist < 11.5 && nd > 2.2 && (keeper || Math.random() < 0.25) && Math.random() < D.lob + (keeper ? 0.25 : 0);
-          if (lobOK && dist > 3) { m.plan = 'lob'; }
+        // a mate better placed for a one-timer: give it to them
+        const mateDist = mate ? Math.hypot(gx - mate.pos.x, mate.pos.z) : 99;
+        const oneTwo = mate && mateOpen && mateLane && mateDist < dist - 2 && mateDist < 12 && Math.random() < D.express * 0.7;
+        // shooting: closer and more central is better; the keeper decides where
+        const angleOK = Math.abs(p.pos.z) < dist * 0.9;
+        if (!oneTwo && (dist < 12.5 || (dist < 17 && (pressured || kDown || Math.random() < 0.25))) && (angleOK || dist < 7)) {
+          const lobOK = dist < 13 && dist > 5 && nd > 2.0 && ((kOff > 1.3 && Math.random() < D.lob + (kOff - 1.3) * 0.4) || (keeper && keeper.grounded && Math.random() < D.lob + 0.3));
+          if (lobOK) { m.plan = 'lob'; m.aimLat = clamp(-(keeper ? keeper.pos.z : 0) * 0.6, -1, 1); }
           else {
-            let zt = keeper ? (keeper.pos.z > 0 ? -1.9 : 1.9) : (Math.random() < 0.5 ? -1.6 : 1.6);
+            // go away from the keeper, top corner if we can
+            const side = keeper ? (keeper.pos.z > 0.2 ? -1 : keeper.pos.z < -0.2 ? 1 : (Math.random() < 0.5 ? -1 : 1)) : (Math.random() < 0.5 ? -1 : 1);
+            const zt = side * (GOAL.halfW - 0.7);
             const clear = this.laneClear(p, gx, zt, null, 0.9);
-            if (clear || dist < 7 || pressured || Math.random() < 0.3) {
+            if (clear || dist < 8 || pressured || Math.random() < 0.3) {
               m.plan = 'drive';
-              m.aimLat = clamp((zt - p.pos.z * 0.22) / 1.55, -1, 1); m.noBend = true;
+              m.aimLat = clamp((zt - p.pos.z * 0.2) / 1.95, -1, 1); m.noBend = true; m.aimHigh = Math.random() < D.smart * 0.6 ? 0.55 : 0;
               // a blocker standing in the lane: swing it round
               if (!clear && dist > 8 && Math.random() < D.smart) {
                 const blk = g.opponents(p).find((o) => segDist(o.pos.x, o.pos.z, p.pos.x, p.pos.z, gx, zt) < 1.2);
                 if (blk) { m.aimLat = blk.pos.z > p.pos.z ? 1 : -1; m.noBend = false; }
               }
-              m.charge = clamp(0.15 + (dist / 17) * 0.6 + rand(-0.1, 0.15), 0.1, 0.75);
+              // a bender from range bends round the keeper as well
+              if (m.noBend && dist > 9 && Math.random() < D.smart * 0.3) { m.aimLat = -side; m.noBend = false; }
+              m.charge = clamp(0.25 + (dist / 17) * 0.6 + rand(-0.1, 0.15), 0.15, 0.85);
             }
           }
         }
         // passing
-        if (!m.plan && mate && mateLane && (mateCalled || (pressured && mateOpen) || (mateAhead && mateOpen && Math.random() < 0.55 * D.smart + 0.2) || p.stamina < 22)) {
+        if (!m.plan && mate && mateLane && (oneTwo || mateCalled || (pressured && mateOpen) || (mateAhead && mateOpen && Math.random() < 0.55 * D.smart + 0.2) || p.stamina < 22)) {
           m.plan = 'pass';
         }
         if (!m.plan && pressured && mate && !mateLane && Math.random() < 0.3) m.plan = 'lobpass';
-        // swap: carrier boxed in and mate far up the floor
-        if (!m.plan && pressured && mate && g.teams[p.team].swapCD <= 0 && sgn * (mate.pos.x - p.pos.x) > 8 && mateOpen && Math.random() < 0.25 * D.smart) m.plan = 'swap';
-        // run line
-        let tx = gx - sgn * 6, tz = clamp(p.pos.z * 0.6, -6, 6);
-        if (Math.abs(p.pos.x - gx) > 14) {
-          const lane = BELTS.findIndex((bb, i) => g.beltDirs[i] === sgn);
-          if (lane >= 0 && Math.random() < 0.6) tz = BELTS[lane].z;
-        }
+        // run line: to the edge of the keeper's area, into the middle
+        let tx = gx - sgn * (CREASE_R + 2.2), tz = clamp(p.pos.z * 0.5, -4, 4);
         m.tx = tx; m.tz = tz;
       }
       let dx = m.tx - p.pos.x, dz = m.tz - p.pos.z;
@@ -138,12 +144,11 @@ export class AI {
       const l = Math.hypot(dx, dz) || 1; out.mx = dx / l; out.mz = dz / l;
       out.sprint = p.stamina > 35 && !pressured ? true : p.stamina > 55;
       if (m.plan === 'drive') { out.shootDown = true; out.mx = (gx - p.pos.x); out.mz = -p.pos.z; const l2 = Math.hypot(out.mx, out.mz) || 1; out.mx /= l2; out.mz /= l2; m.plan = null; }
-      else if (m.plan === 'lob') { out.lobDown = true; m.plan = null; }
+      else if (m.plan === 'lob') { out.lobDown = true; m.plan = null; out.mx = (gx - p.pos.x); out.mz = -p.pos.z; const l2 = Math.hypot(out.mx, out.mz) || 1; out.mx /= l2; out.mz /= l2; }
       else if (m.plan === 'pass') { out.passDown = true; out.passHeld = false; m.plan = null; out.mx = out.mz = 0; }
       else if (m.plan === 'lobpass') { m.passHold = 0.3; m.plan = null; out.passDown = true; out.passHeld = true; }
-      else if (m.plan === 'swap') { out.swapDown = true; m.plan = null; }
       if (m.passHold > 0) { m.passHold -= dt; out.passHeld = m.passHold > 0; out.mx = out.mz = 0; }
-      out.aimLat = m.aimLat; out.noBend = m.noBend;
+      out.aimLat = m.aimLat; out.noBend = m.noBend; out.aimHigh = m.aimHigh;
       return out;
     }
     m.passHold = 0;
@@ -157,8 +162,9 @@ export class AI {
       m.role = 'support';
       // get ahead of the carrier on the other side, stay open
       tx = clamp(holder.pos.x + sgn * 7.5, -HALF_L + 4, HALF_L - 4);
-      if (sgn * (tx - gx) > -5) tx = gx - sgn * 5;
+      if (sgn * (tx - gx) > -(CREASE_R + 1.5)) tx = gx - sgn * (CREASE_R + 1.5);
       tz = holder.pos.z > 0 ? -4.5 : 4.5;
+      if (holder.keeper) { tx = holder.pos.x + sgn * 12; tz = p.slot ? 6 : -6; }
       const { o: no, d: nd } = this.nearestOpp(p, tx, tz);
       if (no && nd < 3) tz += (tz - no.pos.z) > 0 ? 2.5 : -2.5;
       sprint = Math.hypot(tx - p.pos.x, tz - p.pos.z) > 6 && p.stamina > 45;
@@ -167,7 +173,7 @@ export class AI {
         for (const o of g.opponents(p)) {
           if (o.grounded) continue;
           const dOp = Math.hypot(o.pos.x - p.pos.x, o.pos.z - p.pos.z);
-          if (p.tackleCD <= 0 && dOp < 2.3 && Math.hypot(o.pos.x - holder.pos.x, o.pos.z - holder.pos.z) < 3.5 && Math.random() < D.smart * 0.3) {
+          if (!holder.keeper && p.tackleCD <= 0 && dOp < 2.3 && Math.hypot(o.pos.x - holder.pos.x, o.pos.z - holder.pos.z) < 3.5 && Math.random() < D.smart * 0.3) {
             p.facing = Math.atan2(o.pos.x - p.pos.x, o.pos.z - p.pos.z); out.tackleDown = true; break;
           }
         }
@@ -179,6 +185,14 @@ export class AI {
       if (!m.armed && dg < 15 && Math.hypot(b.pos.x - p.pos.x, b.pos.z - p.pos.z) < 6 && Math.random() < D.express && this.laneClear(p, gx, 0, null, 0.8)) {
         m.armed = true; out.shootDown = true; m.aimLat = 0; m.noBend = true;
       }
+    } else if (oppBall && holder.keeper) {
+      // their keeper has it: pick up a man and stay goal-side of him
+      m.armed = false; m.role = 'mark';
+      const opp = g.opponents(p); const other = mate ? (this.markOf(mate) || null) : null;
+      let tgt = null, bd = 1e9;
+      for (const o of opp) { if (o === other) continue; const d = Math.hypot(o.pos.x - p.pos.x, o.pos.z - p.pos.z); if (d < bd) { bd = d; tgt = o; } }
+      m.mark = tgt;
+      if (tgt) { tx = tgt.pos.x + (ogx - tgt.pos.x) * 0.15; tz = tgt.pos.z + (0 - tgt.pos.z) * 0.15; sprint = bd > 5; }
     } else if (oppBall) {
       m.armed = false;
       const pressers = g.teams[p.team].players.filter((q) => !q.grounded);
@@ -207,7 +221,7 @@ export class AI {
           tx = other.pos.x + (ogx - other.pos.x) * 0.25; tz = other.pos.z * 0.75;
         } else {
           const ang = Math.atan2(holder.pos.z, holder.pos.x - ogx);
-          const r = BAY_R + 0.5; tx = ogx + Math.cos(ang) * r; tz = Math.sin(ang) * r;
+          const r = CREASE_R + 0.7; tx = ogx + Math.cos(ang) * r; tz = Math.sin(ang) * r;
           if (Math.abs(tx) > HALF_L - 0.6) tx = Math.sign(tx) * (HALF_L - 0.6);
         }
         // step up if the carrier is right on top of us
@@ -223,10 +237,19 @@ export class AI {
       if (mate && !mate.grounded) { const mt = this.ballTarget(mate); dMate = Math.hypot(mt.x - mate.pos.x, mt.z - mate.pos.z); }
       // a shot coming at our slot: get in the way
       const shotIn = b.shot && b.throwTeam !== p.team && Math.sign(b.vel.x) === Math.sign(ogx) && b.speed() > 12;
-      if (shotIn && Math.abs(p.pos.x - ogx) < 9) {
-        const t = (ogx - b.pos.x) / (b.vel.x || 1e-3);
-        const zi = clamp(b.pos.z + b.vel.z * t, -2.4, 2.4);
-        tx = ogx - Math.sign(ogx) * 1.1; tz = zi; sprint = true; m.role = 'block';
+      if (shotIn && Math.abs(p.pos.x - ogx) < CREASE_R + 5 && Math.sign(ogx) * (b.pos.x - p.pos.x) < 0) {
+        // step into the line of the shot, just outside the keeper's area
+        const bx = ogx - Math.sign(ogx) * (CREASE_R + 0.4);
+        const t = (bx - b.pos.x) / (b.vel.x || 1e-3);
+        const zi = clamp(b.pos.z + b.vel.z * Math.max(0, t), -HALF_W + 1, HALF_W - 1);
+        tx = bx; tz = zi; sprint = true; m.role = 'block';
+      } else if (g.inCrease(myT.x, myT.z, 0.3)) {
+        // the keeper's ball: wait at the edge of the area
+        m.role = 'wait';
+        const s = g.inCrease(myT.x, myT.z, 0.3), cx = s * HALF_L, a = Math.atan2(myT.z, myT.x - cx);
+        const r = CREASE_R + (s === Math.sign(ogx) ? 2.5 : 1.2);
+        tx = cx + Math.cos(a) * r; tz = Math.sin(a) * r;
+        if (s !== Math.sign(ogx) && p.slot === 1) { tz += tz > 0 ? -4 : 4; tx -= s * 3; }
       } else if (dMe <= dMate + 1 || (mate && mate.human && dMate > dMe - 3)) {
         m.role = 'chase'; tx = myT.x; tz = myT.z; sprint = true;
         // someone else about to take it: hit them
@@ -237,7 +260,7 @@ export class AI {
       } else {
         m.role = 'cover';
         tx = ogx + (b.pos.x - ogx) * 0.38; tz = b.pos.z * 0.4;
-        if (Math.hypot(tx - ogx, tz) < BAY_R + 0.4) { const a = Math.atan2(tz, tx - ogx); tx = ogx + Math.cos(a) * (BAY_R + 0.5); tz = Math.sin(a) * (BAY_R + 0.5); }
+        if (Math.hypot(tx - ogx, tz) < CREASE_R + 0.4) { const a = Math.atan2(tz, tx - ogx); tx = ogx + Math.cos(a) * (CREASE_R + 0.6); tz = Math.sin(a) * (CREASE_R + 0.6); }
         sprint = Math.hypot(tx - p.pos.x, tz - p.pos.z) > 7;
       }
       // intercept an opponent pass that comes near

@@ -97,10 +97,6 @@ label { font-size: 14px; color: #c5cdd3; display: inline-flex; align-items: cent
 #clock { font-size: 34px; line-height: 1.1; }
 #clock.low { color: #ff5a3a; }
 #period { font-family: var(--mono); font-size: 10px; color: #8d97a0; letter-spacing: .15em; }
-#beltwarn { position: absolute; top: 78px; left: 50%; transform: translateX(-50%); font-family: var(--big); font-size: 20px; letter-spacing: .12em;
-  color: #111; background: repeating-linear-gradient(-45deg, var(--warn) 0 14px, #111 14px 28px); padding: 2px 18px; opacity: 0; transition: opacity .2s; }
-#beltwarn span { background: var(--warn); padding: 0 10px; }
-#beltwarn.on { opacity: 1; }
 
 #tags { position: absolute; inset: 0; }
 .ptag { position: absolute; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 2px; }
@@ -108,16 +104,13 @@ label { font-size: 14px; color: #c5cdd3; display: inline-flex; align-items: cent
 .ptag.t0 .nm { background: var(--day); } .ptag.t1 .nm { background: var(--night); }
 .ptag.cpu .nm { background: rgba(30,34,38,.8); color: #aab3bb; font-size: 12px; }
 .ptag.t0.cpu .nm { border-bottom: 2px solid var(--day); } .ptag.t1.cpu .nm { border-bottom: 2px solid var(--night); }
+.ptag.gk .nm { font-size: 10px; padding: 0 3px; opacity: .8; } .ptag.gk .st { display: none; }
 .ptag .st { width: 38px; height: 5px; background: rgba(0,0,0,.6); border: 1px solid rgba(255,255,255,.3); }
 .ptag .st i { display: block; height: 100%; background: #c8f05a; }
 .ptag .st.low i { background: #ff5a3a; }
 .ptag .ch { width: 38px; height: 5px; background: rgba(0,0,0,.6); display: none; }
 .ptag .ch i { display: block; height: 100%; background: #fff; }
 .ptag .ch.on { display: block; }
-.ptag .sw { font-size: 10px; color: #fff; background: rgba(0,0,0,.55); padding: 0 4px; letter-spacing: .05em; }
-.ptag .sw.cd { color: #777; }
-.ptag .loiter { font-size: 10px; color: #111; background: var(--warn); padding: 0 4px; display: none; }
-.ptag .loiter.on { display: block; }
 
 #callout { position: absolute; left: 0; right: 0; top: 14%; text-align: center; pointer-events: none; }
 #calloutMain { font-family: var(--big); font-size: clamp(70px, 16vw, 230px); line-height: .9; letter-spacing: .01em;
